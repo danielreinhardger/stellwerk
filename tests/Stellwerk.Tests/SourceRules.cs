@@ -1,0 +1,124 @@
+using System.Text.RegularExpressions;
+using Stellwerk.Core;
+using Stellwerk.Tests.Support;
+
+namespace Stellwerk.Tests;
+
+/// <summary>Holds the source code to what docs/architecture.md promises.</summary>
+public partial class SourceRules
+{
+    const string Core = "src/Stellwerk.Core", Architecture = "docs/architecture.md";
+    const int LongestLine = 140;
+
+    /// <summary>Which parts of the library each part may use, from the table "Who may use whom".</summary>
+    static readonly Dictionary<string, string[]> MayUse = ReadTable(SourceTree.Read(Architecture));
+
+    /// <summary>Which types each part has. Names like "Services.X" only count as a use when X is one of them.</summary>
+    static readonly ILookup<string, string> Types = typeof(Operations).Assembly.GetTypes()
+        .Where(t => t.Namespace?.StartsWith("Stellwerk.Core.") == true && !t.IsNested)
+        .ToLookup(t => t.Namespace!["Stellwerk.Core.".Length..], t => t.Name);
+
+    static Dictionary<string, string[]> ReadTable(string document)
+    {
+        var allowed = new Dictionary<string, string[]>();
+        var rows = document.ReplaceLineEndings("\n").Split('\n').SkipWhile(line => !TableHeading().IsMatch(line))
+            .Skip(2).TakeWhile(line => line.StartsWith('|'));
+        foreach (var row in rows)
+        {
+            var cells = row.Trim('|').Split('|', StringSplitOptions.TrimEntries);
+            string[] uses = cells[1] switch
+            {
+                "nothing" => [],
+                "all of the above" => [.. allowed.Keys],
+                var parts => parts.Split(", "),
+            };
+            foreach (var part in cells[0].Split(", ")) allowed.Add(part, uses);
+        }
+        return allowed;
+    }
+
+    [GeneratedRegex(@"^\| Part \| May use \|$")] private static partial Regex TableHeading();
+
+    /// <summary>"using Stellwerk.Core.X;", "Stellwerk.Core.X.Type" and the short forms "Core.X.Type" and "X.Type".</summary>
+    static IEnumerable<string> PartsUsedIn(string line)
+    {
+        if (line.TrimStart().StartsWith("//")) return [];
+        var full = FullName().Matches(line).Select(m => m.Groups[1].Value);
+        var shortened = ShortName().Matches(line)
+            .Where(m => Types[m.Groups[1].Value].Contains(m.Groups[2].Value))
+            .Select(m => m.Groups[1].Value);
+        return full.Concat(shortened).Where(MayUse.ContainsKey).Distinct();
+    }
+
+    [GeneratedRegex(@"\bStellwerk\.Core\.(\w+)")] private static partial Regex FullName();
+    [GeneratedRegex(@"(?<![\w.])(?:Core\.)?(\w+)\.(\w+)")] private static partial Regex ShortName();
+
+    /// <summary>The folder below the library, or "" for a file that stands above all parts.</summary>
+    static string PartOf(SourceLine line) => line.Path[(Core.Length + 1)..].Split('/') is [var part, _, ..] ? part : "";
+
+    [Fact]
+    public void Parts_only_use_the_parts_below_them()
+    {
+        var broken =
+            from line in SourceTree.Lines(Core, ".cs")
+            let part = PartOf(line)
+            where part != ""
+            from used in PartsUsedIn(line.Text)
+            where used != part && !MayUse[part].Contains(used)
+            select $"{part} may not use {used}. {line}";
+        AssertNone(broken);
+    }
+
+    [Fact]
+    public void Every_part_is_in_the_table_and_named_like_its_folder()
+    {
+        var lines = SourceTree.Lines(Core, ".cs").ToList();
+        Assert.Equal(MayUse.Keys.Order(), lines.Select(PartOf).Where(part => part != "").Distinct().Order());
+
+        var misplaced =
+            from line in lines
+            where line.Text.StartsWith("namespace ")
+            let expected = PartOf(line) is { Length: > 0 } part ? $"namespace Stellwerk.Core.{part};" : "namespace Stellwerk.Core;"
+            where line.Text != expected
+            select $"Expected \"{expected}\". {line}";
+        AssertNone(misplaced);
+    }
+
+    [Fact]
+    public void No_line_is_too_long()
+    {
+        var tooLong =
+            from folder in new[] { "src", "tests" }
+            from line in SourceTree.Lines(folder, ".cs", ".xaml")
+            where line.Text.Length > LongestLine
+            select $"{line.Text.Length} columns. {line}";
+        AssertNone(tooLong);
+    }
+
+    /// <summary>Assert.Empty shortens long texts, and here the file and the line are what matters.</summary>
+    static void AssertNone(IEnumerable<string> problems)
+    {
+        var all = string.Join(Environment.NewLine, problems);
+        Assert.True(all == "", Environment.NewLine + all);
+    }
+
+    [Fact]
+    public void The_table_is_understood()
+    {
+        Assert.Empty(MayUse["Common"]);
+        Assert.Equal(["Common"], MayUse["Pc"]);
+        Assert.Equal(["Common", "Pc", "Changes"], MayUse["Apps"]);
+        Assert.Equal(MayUse.Keys.Where(part => part != "Running"), MayUse["Running"]);
+    }
+
+    [Theory]
+    [InlineData("using Stellwerk.Core.Running;", "Running")]
+    [InlineData("using Table = Stellwerk.Core.Pc.ProcessTable;", "Pc")]
+    [InlineData("    var rows = Apps.Winget.Upgrades();", "Apps")]
+    [InlineData("    var rows = Core.Apps.Winget.Upgrades();", "Apps")]
+    [InlineData("    var count = load.Services.Count + Services.Count;", null)]     // a property that is called like a part
+    [InlineData("    /// See Stellwerk.Core.Running.", null)]
+    [InlineData("using System.Text;", null)]
+    public void Uses_are_recognised(string line, string? part) =>
+        Assert.Equal(part is null ? [] : [part], PartsUsedIn(line));
+}

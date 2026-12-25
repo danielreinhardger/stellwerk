@@ -1,0 +1,171 @@
+# Architecture
+
+How Stellwerk is built, and why. Read this before you change the structure.
+
+## What the program has to do
+
+Everything Stellwerk does is one of four things:
+
+1. **Look** at the PC: processes, services, CPU, registry values, installed apps, updates.
+2. **Judge** what it saw against a list of rules: this is unused, that is recommended.
+3. **Change** something so that it can be undone.
+4. **Show** all of this and ask before changing anything.
+
+Three facts shape the rest:
+
+- **Undo is the promise.** The previous state must be on disk before the first change, and an undo record from last year must still work.
+- **The window has no administrator rights.** Administrator protection may run elevated programs under another account, so elevated code must be told whose settings it changes and must not trust what it is told.
+- **Looking is slow and runs all the time.** It may never hold up the window, and it may not cost more than it saves.
+
+## Rules
+
+- **Looking, judging and changing are separate.** Judging gets everything it needs handed to it, so it can be tested without a PC in the right state.
+- **Dependencies point one way.** A part only knows the parts below it. `SourceRules` in the tests checks this.
+- **Each kind of change is described in one place**: how to plan it, read it, apply it and undo it. Pages never put change records together themselves.
+- **No hidden state.** What a class needs comes in through its constructor. `App.xaml.cs` is the only place that puts the parts together. Only the lists in `Catalog` are static, because they never change.
+- **Pages show, models decide.** Whatever a page says or does sits in a model without controls, and is tested there. Code behind a page is for focus, animation and visibility.
+- **Names instead of codes.** No string prefixes that have to be cut off, no numbers from Windows headers without a name.
+- **One statement per line, at most 140 columns.**
+
+## Parts
+
+```
+Stellwerk            the window (WPF)
+  Home Lists Privacy History      one folder per page: a view and its model
+  Details                         what an entry says when you open it
+  Shell                           window, navigation, messages, dialog, running a batch
+  Common                          what several pages share
+
+Stellwerk.Core       everything without a window
+  Running                         what runs, who uses it, stopping it, the forecast
+  Services Settings Apps Updates Privacy     one folder per thing that can be changed
+  Changes                         undo records, the engine, administrator rights
+  Pc                              plain access to Windows, without opinions
+  Common                          JSON, folders, checksums
+```
+
+Who may use whom in `Stellwerk.Core`:
+
+| Part | May use |
+|---|---|
+| Common | nothing |
+| Pc | Common |
+| Changes | Common, Pc |
+| Services, Settings, Apps, Updates, Privacy | Common, Pc, Changes |
+| Running | all of the above |
+
+`Pc` answers questions such as "what is the start type of this service". It does not know which services matter. That knowledge sits in the folder of the feature, next to its list in `Catalog`.
+
+## How a change runs
+
+```
+page    -> ListSource.Plan(rows)      change items, made by the operation they belong to
+        -> Worker                     asks, shows progress, reports the result
+        -> Engine.ApplyAsync          1. Operation.Prepare   notes the present state
+                                      2. Journal.Save        on disk before anything changes
+                                      3. Operation.Apply     one step after the other
+        -> UacElevator                steps with administrator rights, as one block
+        -> ElevatedHelper             the same program again, for this one plan
+```
+
+- An `Operation` is one kind of change. A new kind means one new class and one line in `Operations.All`.
+- The plan is a file. The SHA-256 of what was written travels on the command line, so nobody can swap the plan between approval and
+  execution.
+- The helper writes its log and result to `C:\Program Files\Stellwerk\answers`. A file that is written with administrator rights must not be
+  in a folder where a normal program could put a link to somewhere else.
+- The helper trusts neither plan nor undo record, because any program of the user can write both. It never touches a service that Windows
+  needs, no driver, only disables services from the list, only writes registry values that `settings.json` names, only runs the
+  noid-privacy release that is written down in the source, and refuses steps that need no administrator rights.
+- Undo records belong to one user and are in that user's profile, where other users of the PC cannot plant any.
+- Any user may start the task for "stop on request" with any argument. So the program ends when it gets arguments it does not expect, and
+  never falls back to opening the window, which would then run as SYSTEM.
+- Progress is not part of the undo record. It goes to an `IRunObserver`, and calls come from a background thread.
+
+## What runs without a window
+
+| Switch | Started by | Rights | Does |
+|---|---|---|---|
+| `--elevated` | the window | administrator | one plan that the user approved |
+| `--setup` | `Install.ps1` | administrator | creates the task for `--stop-now` |
+| `--stop-now` | a task on request | SYSTEM | stops services from the list that nobody uses |
+| `--stop-idle` | a task every 5 minutes, off at first | SYSTEM | the same, after 10 minutes without use |
+| `--after-start` | a task at sign-in, off at first | the user's normal rights | closes what the user chose |
+
+`--after-start` has no special rights on purpose. It reads a file that any program of the user can change, and it reaches services only
+through the task for `--stop-now`, which checks every name itself.
+
+## How Home looks at the PC
+
+```
+ProcessTable, ServiceTable            one cheap call each, no rights needed
+ActivityMonitor                       difference between two looks: busy, wake-ups
+ServiceUsers                          who uses a service (costly, every 30 seconds)
+BackgroundPrograms                    programs without a window, judged by the list. What a program or service
+                                      started counts as part of it, unless the list says `standalone`
+Forecast                              what would go away
+RunningScanner                        runs these in order and returns one Scan
+```
+
+## Splitting work between several people or agents
+
+The folders are cut so that a piece of work stays inside one of them. That is what makes it possible to work on several pieces at once.
+
+| Work package | Owns | Needs from others |
+|---|---|---|
+| A kind of change (services, settings, apps, updates, privacy) | its folder in `Core`, its list in `Catalog`, its `ListSource` and its details | `Operation`, `Pc` |
+| What runs | `Core/Running`, `Home` | `Pc`, the lists of services and apps |
+| Undo and rights | `Core/Changes`, `History` | nothing |
+| Access to Windows | `Core/Pc` | nothing |
+| How it looks | `Theme`, `Common`, `Shell/*View.xaml` | the resource keys |
+
+How to go about it:
+
+1. **Agree on the interface first, and alone.** One person writes the types that the pieces meet at, with stand-ins behind them, until
+   everything builds. Only then does the work fan out. Interfaces that are still moving cost more than the parallel work saves.
+2. **One owner per file.** If a piece needs a change in someone else's file, it asks for it and does not make it.
+3. **A copy of the source per piece.** Two builds in one folder disturb each other, and a half-finished piece must not stop the others.
+4. **The brief is a file**, not a message: what the piece owns, what defines the right behaviour, what done means, what must never be done
+   on this PC. Shared rules sit in one place, so no two briefs contradict each other.
+5. **Merge by owner, then check the whole.** Tests of a piece prove the piece. What was built in parallel is only proven together.
+
+Pieces that share a file, wait for each other's result, or are done in ten minutes are better done by one person in a row.
+
+The meeting points, in the order in which they have to stand:
+`Pc` types → `Operation`, `ChangeItem`, `IRunObserver` → `ListSource`, `IPage`, `Worker` → the resource keys of the theme.
+
+## Lists
+
+What Stellwerk knows about services, programs, apps and settings is in `src/Stellwerk.Core/Catalog`. When you add something:
+
+- `recommended` is only for changes that cost hardly anyone anything, on any PC. Leave it out when someone could miss something.
+- Say what is lost in words a stranger understands, and claim only what you have checked.
+- `ask` in `background.json` is for programs that someone may have started on purpose, `app` for those people open themselves.
+
+## A new version of noid-privacy
+
+Look at what changed, then enter version and SHA-256 in `Noid.Release`. GitHub shows the SHA-256 next to the file of the release.
+
+## What must never change
+
+Undo records, tasks and choices of every user depend on these, so a test holds them in place:
+
+- the names of operations and their data in undo records (`service`, `setting`, `appx`, `winget`, `autostop`,
+  `afterstart`, `noid`)
+- the ids in `usage.json` (`svc:` and `app:`)
+- the ids in `settings.json`; undo needs the entry
+- the keys in `after-start.json` (`service:` and `program:`)
+- the switches `--setup`, `--stop-now`, `--stop-idle` and `--after-start`, which the installer and the scheduled tasks use
+- the names of the three scheduled tasks
+
+## Where it came from
+
+The first version grew within two days. In December 2026 it was restructured. This is what was wrong with it:
+
+| Finding | What it led to |
+|---|---|
+| `Shell.Current`, `Shell.Engine`, `Facts.Usage` and `Paths.Data` were reachable, and partly changeable, from everywhere | Page logic could not be tested. None of the 27 classes in the window had a test |
+| `RunningScanner.Scan` looked, judged, forecast and wrote notes, and left half its result in properties | The rules for "nobody uses it" could only be tested against whatever ran at that moment |
+| Pages wrote change records by hand, with operation names as text in three files | A typing mistake would only have shown up when undoing |
+| `"svc:"` cut off again in three places, and tones and phases as text | Nothing noticed a wrong value |
+| "Its id now belongs to a younger process" was solved four times | Four chances to get it wrong |
+| 549 lines longer than 140 columns, the longest 769 | Hard to read, and changes hard to see |

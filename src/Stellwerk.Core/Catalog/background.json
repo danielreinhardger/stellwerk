@@ -1,0 +1,23 @@
+[
+  { "process": "CrossDeviceResume", "name": "Resume from phone", "what": "Offers to continue on this PC what you started on a linked phone or in OneDrive.", "back": "Comes back when you sign in again.", "usedWith": ["PhoneExperienceHost"], "glyph": "E8EA" },
+  { "process": "nvsphelper64", "name": "NVIDIA ShadowPlay helper", "what": "Records games for the NVIDIA overlay. The statistics work without it.", "back": "Comes back with the next start of Windows.", "standalone": true, "ask": true, "glyph": "E7FC" },
+  { "process": "vctip", "picture": "%ProgramFiles(x86)%\\Microsoft Visual Studio\\Installer\\setup.exe", "name": "Visual C++ telemetry", "what": "Sends usage data after a C++ build.", "back": "Comes back with the next C++ build.", "glyph": "E9D9" },
+  { "process": "VBCSCompiler", "picture": "%ProgramFiles%\\dotnet\\dotnet.exe", "name": "C# compiler server", "what": "Stays loaded after a build to speed up the next one.", "usedWith": ["devenv"], "back": "Comes back with the next build.", "glyph": "E943" },
+  { "process": "MSBuild", "picture": "%ProgramFiles%\\dotnet\\dotnet.exe", "name": "MSBuild worker", "what": "Waits for the next build.", "back": "Comes back with the next build.", "leftover": true, "commandLine": "nodemode", "glyph": "E943" },
+  { "process": "UnrealTraceServer", "name": "Unreal trace server", "what": "Records profiling data from Unreal Engine.", "back": "Comes back with the Unreal Editor.", "usedWith": ["UnrealEditor", "UnrealEditor-Cmd", "UnrealInsights"], "glyph": "E9D9" },
+  { "process": "adb", "name": "Android Debug Bridge", "what": "Keeps the connection to Android devices.", "back": "Comes back when you use adb or Android Studio.", "quit": "kill-server", "glyph": "E8EA", "usedWith": ["studio64", "emulator", "qemu-system-x86_64", "scrcpy"] },
+  { "process": "SDXHelper", "picture": "%CommonProgramFiles%\\microsoft shared\\ClickToRun\\OfficeClickToRun.exe", "name": "Office background helper", "what": "Prepares Office add-ins while no Office app is open.", "back": "Comes back with Office.", "usedWith": ["WINWORD", "EXCEL", "POWERPNT", "OUTLOOK", "ONENOTE"] },
+  { "process": "python", "picture": "appx:Claude_pzs8sxrjxfjjc", "name": "Left-over tool server (MCP)", "what": "Offers tools to AI apps such as Claude. The program that started it has ended.", "back": "A new session starts its own.", "leftover": true, "ask": true, "commandLine": "mcp", "glyph": "E950" },
+  { "process": "node", "picture": "appx:Claude_pzs8sxrjxfjjc", "name": "Left-over tool server (MCP)", "what": "Offers tools to AI apps such as Claude. The program that started it has ended.", "back": "A new session starts its own.", "leftover": true, "ask": true, "commandLine": "mcp", "glyph": "E950" },
+  { "process": "uv", "picture": "appx:Claude_pzs8sxrjxfjjc", "name": "Left-over tool server (MCP)", "what": "Offers tools to AI apps such as Claude. The program that started it has ended.", "back": "A new session starts its own.", "leftover": true, "ask": true, "commandLine": "mcp", "glyph": "E950" },
+  { "process": "EpicGamesLauncher", "app": true, "name": "Epic Games Launcher", "what": "Runs in the tray to update games.", "back": "Comes back when you open it or start an Epic game." },
+  { "process": "steam", "app": true, "name": "Steam", "what": "Runs in the tray to update games and chat.", "back": "Comes back when you open it or start a Steam game.", "quit": "-shutdown" },
+  { "process": "GalaxyClient", "app": true, "name": "GOG Galaxy", "what": "Runs in the tray to update games.", "back": "Comes back when you open it." },
+  { "process": "EADesktop", "app": true, "name": "EA app", "what": "Runs in the tray to update games.", "back": "Comes back when you open it or start an EA game." },
+  { "process": "upc", "app": true, "name": "Ubisoft Connect", "what": "Runs in the tray to update games.", "back": "Comes back when you open it or start a Ubisoft game." },
+  { "process": "XboxPcAppFT", "name": "Xbox app helper", "what": "Background part of the Xbox app.", "back": "Comes back with the Xbox app." },
+  { "process": "GameBarFTServer", "name": "Game Bar helper", "what": "Background part of the Xbox Game Bar.", "back": "Comes back when you press Win+G." },
+  { "process": "PhoneExperienceHost", "app": true, "name": "Phone Link", "what": "Keeps the connection to your phone.", "back": "Comes back when you open Phone Link." },
+  { "process": "Widgets", "name": "Widgets", "what": "Loads news and weather for the widgets board.", "back": "Comes back when you open the board." },
+  { "process": "CrossDeviceService", "name": "Cross-device service", "what": "Shares content with your other devices.", "back": "Comes back when Windows needs it." }
+]

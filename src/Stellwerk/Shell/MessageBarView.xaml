@@ -1,0 +1,88 @@
+<Grid x:Class="Stellwerk.Shell.MessageBarView"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:c="clr-namespace:Stellwerk.Common"
+      VerticalAlignment="Bottom"
+      HorizontalAlignment="Center"
+      MinWidth="380"
+      MaxWidth="760"
+      Visibility="{Binding Messages.IsOpen, Converter={StaticResource Show}}">
+  <Grid.Resources>
+    <Style x:Key="ToneGlyph" TargetType="TextBlock" BasedOn="{StaticResource Glyph}">
+      <Setter Property="Text" Value="{x:Static c:Glyphs.Check}"/>
+      <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}"/>
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Messages.Tone}" Value="Bad">
+          <Setter Property="Text" Value="{x:Static c:Glyphs.Error}"/>
+          <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Messages.Tone}" Value="Warn">
+          <Setter Property="Text" Value="{x:Static c:Glyphs.Warning}"/>
+          <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}"/>
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+  </Grid.Resources>
+  <Grid.Style>
+    <Style TargetType="Grid">
+      <Setter Property="Margin" Value="24,0,24,20"/>
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Messages.IsRaised}" Value="True">
+          <Setter Property="Margin" Value="24,0,24,88"/>
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+  </Grid.Style>
+
+  <Border Style="{StaticResource Shadow}"/>
+  <Border CornerRadius="8"
+          BorderThickness="1"
+          BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}"
+          Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}"
+          AutomationProperties.LiveSetting="Polite">
+    <StackPanel>
+      <DockPanel Margin="16,10,8,10">
+        <Grid Width="20" Margin="0,0,14,0">
+          <Control Style="{StaticResource Ring}" Visibility="{Binding Messages.IsBusy, Converter={StaticResource Show}}"/>
+          <TextBlock Style="{StaticResource ToneGlyph}" Visibility="{Binding Messages.IsBusy, Converter={StaticResource Hide}}"/>
+        </Grid>
+        <Button DockPanel.Dock="Right"
+                Content="{x:Static c:Glyphs.Close}"
+                Style="{StaticResource IconButton}"
+                Visibility="{Binding Messages.IsBusy, Converter={StaticResource Hide}}"
+                ToolTip="Close"
+                AutomationProperties.Name="Close message"
+                Click="OnClose"/>
+        <ToggleButton x:Name="Details" DockPanel.Dock="Right" Content="Details" Margin="12,0,4,0" VerticalAlignment="Center"/>
+        <Button DockPanel.Dock="Right"
+                Content="{Binding Messages.ActionText}"
+                Margin="12,0,0,0"
+                VerticalAlignment="Center"
+                Visibility="{Binding Messages.ActionText, Converter={StaticResource Show}}"
+                Click="OnAction"/>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding Messages.Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding Messages.Text}"
+                     Style="{StaticResource Caption}"
+                     MaxHeight="54"
+                     TextTrimming="CharacterEllipsis"
+                     Visibility="{Binding Messages.Text, Converter={StaticResource Show}}"/>
+        </StackPanel>
+      </DockPanel>
+      <ProgressBar Height="3"
+                   Margin="16,0,16,10"
+                   Maximum="1"
+                   Value="{Binding Messages.Progress, Mode=OneWay}"
+                   Visibility="{Binding Messages.ShowsProgress, Converter={StaticResource Show}}"
+                   AutomationProperties.Name="Finished"/>
+      <ListBox x:Name="LogLines"
+               ItemsSource="{Binding Log.Lines}"
+               Height="220"
+               Margin="8,0,8,8"
+               FontFamily="Cascadia Mono, Consolas"
+               FontSize="12"
+               Visibility="{Binding IsChecked, ElementName=Details, Converter={StaticResource Show}}"
+               AutomationProperties.Name="Log"/>
+    </StackPanel>
+  </Border>
+</Grid>

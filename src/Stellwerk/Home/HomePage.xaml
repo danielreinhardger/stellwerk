@@ -1,0 +1,239 @@
+<UserControl x:Class="Stellwerk.Home.HomePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Stellwerk.Common"
+             xmlns:l="clr-namespace:Stellwerk.Home">
+  <UserControl.Resources>
+    <DataTemplate x:Key="TileCell" DataType="{x:Type l:Tile}">
+      <Border Style="{StaticResource Card}" CornerRadius="8" Padding="16" Margin="0,0,8,8" ToolTip="{Binding Hint}">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top">
+            <TextBlock Text="{Binding Glyph}"
+                       Style="{StaticResource Glyph}"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       Margin="0,0,8,0"/>
+            <TextBlock Text="{Binding Label}" Style="{StaticResource Muted}"/>
+          </DockPanel>
+          <WrapPanel DockPanel.Dock="Top" Margin="0,4,0,0">
+            <TextBlock Text="{Binding Content.Value}"
+                       Style="{StaticResource Title}"
+                       AutomationProperties.HeadingLevel="None"
+                       Margin="0,0,8,0"/>
+            <TextBlock Text="{Binding Content.Unit}" Style="{StaticResource Caption}" VerticalAlignment="Bottom" Margin="0,0,0,6"/>
+          </WrapPanel>
+          <StackPanel DockPanel.Dock="Bottom" DataContext="{Binding Content}">
+            <Border Height="1" Margin="0,12,0,10" Background="{DynamicResource DividerStrokeColorDefaultBrush}"/>
+            <TextBlock Text="{Binding Caption}" Style="{StaticResource Caption}"/>
+            <StackPanel Orientation="Horizontal" Height="26">
+              <TextBlock Text="{Binding After}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
+              <Border Style="{StaticResource Pill}">
+                <TextBlock Text="{Binding State}" FontSize="12"/>
+              </Border>
+            </StackPanel>
+          </StackPanel>
+          <ProgressBar Height="4"
+                       VerticalAlignment="Top"
+                       Margin="0,8,0,0"
+                       Maximum="1"
+                       Value="{Binding Content.Share, Mode=OneWay}"
+                       Visibility="{Binding Content.HasShare, Converter={StaticResource Show}}"
+                       AutomationProperties.Name="{Binding Label}"/>
+        </DockPanel>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate x:Key="UsageLine" DataType="{x:Type c:Fact}">
+      <DockPanel MinWidth="130" Margin="0,2">
+        <TextBlock Text="{Binding Label}" Style="{StaticResource Caption}" Margin="0,0,24,0"/>
+        <TextBlock Text="{Binding Text}" FontSize="12" TextAlignment="Right"/>
+      </DockPanel>
+    </DataTemplate>
+
+    <DataTemplate x:Key="RunningCell" DataType="{x:Type l:RunningRow}">
+      <Border x:Name="Row" Style="{StaticResource HoverCard}">
+        <StackPanel VerticalAlignment="Center">
+          <!-- Only this part has the tooltip, so that it never covers open details. Without a background it would miss the gaps. -->
+          <Grid Background="Transparent">
+            <Grid.ToolTip>
+              <ToolTip>
+                <ItemsControl ItemsSource="{Binding Usage}" ItemTemplate="{StaticResource UsageLine}" Focusable="False"/>
+              </ToolTip>
+            </Grid.ToolTip>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition/>
+              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <ContentPresenter Content="{Binding}"
+                              ContentTemplate="{StaticResource IconCell}"
+                              VerticalAlignment="Center"
+                              Margin="0,0,16,0"/>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+              <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}"/>
+              <TextBlock Text="{Binding Note}"
+                         FontSize="12"
+                         TextWrapping="Wrap"
+                         Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                         Visibility="{Binding Note, Converter={StaticResource Show}}"/>
+            </StackPanel>
+            <TextBlock Grid.Column="2"
+                       Text="{Binding Memory}"
+                       Style="{StaticResource Caption}"
+                       MinWidth="62"
+                       TextAlignment="Right"
+                       VerticalAlignment="Center"
+                       Margin="16,0"/>
+            <Grid Grid.Column="3" MinWidth="80" Visibility="{Binding CanStop, Converter={StaticResource Show}}">
+              <Button Content="Stop"
+                      MinWidth="80"
+                      Click="OnStop"
+                      AutomationProperties.Name="{Binding Title, StringFormat=Stop {0}}"
+                      Visibility="{Binding IsStopping, Converter={StaticResource Hide}}"/>
+              <Control Style="{StaticResource Ring}" Visibility="{Binding IsStopping, Converter={StaticResource Show}}"/>
+            </Grid>
+            <ToggleButton Grid.Column="4"
+                          Style="{StaticResource DetailsToggle}"
+                          AutomationProperties.Name="{Binding Title, StringFormat=Details of {0}}"/>
+          </Grid>
+          <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource DetailsCell}"/>
+        </StackPanel>
+      </Border>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding IsGone}" Value="True">
+          <DataTrigger.EnterActions>
+            <BeginStoryboard>
+              <Storyboard>
+                <DoubleAnimation Storyboard.TargetName="Row" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18"/>
+              </Storyboard>
+            </BeginStoryboard>
+          </DataTrigger.EnterActions>
+        </DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <DataTemplate x:Key="HintCell" DataType="{x:Type l:Hint}">
+      <Button Style="{StaticResource CardButton}" Click="OnHint" AutomationProperties.Name="{Binding Title}">
+        <DockPanel>
+          <TextBlock Text="{Binding Glyph}"
+                     Style="{StaticResource Tone}"
+                     FontFamily="{StaticResource Fluent}"
+                     FontSize="20"
+                     Width="32"
+                     TextAlignment="Center"
+                     VerticalAlignment="Center"
+                     Margin="0,0,16,0"/>
+          <TextBlock DockPanel.Dock="Right"
+                     Text="{x:Static c:Glyphs.Right}"
+                     Style="{StaticResource Glyph}"
+                     FontSize="12"
+                     Margin="16,0,4,0"/>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="{Binding Title}" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}"/>
+          </StackPanel>
+        </DockPanel>
+      </Button>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="36,28,36,96" MaxWidth="1000">
+      <TextBlock Text="Home" Style="{StaticResource Title}" Margin="0,0,0,20"/>
+
+      <ItemsControl ItemsSource="{Binding Dashboard.Tiles}"
+                    ItemTemplate="{StaticResource TileCell}"
+                    Focusable="False"
+                    Margin="0,0,-8,0"
+                    AutomationProperties.Name="Running now and after optimizing">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <UniformGrid Loaded="OnTilesLoaded"/>
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+      </ItemsControl>
+      <TextBlock Text="{Binding Dashboard.Forecast}" Style="{StaticResource Caption}" Margin="1,2,0,20" MinHeight="16"/>
+
+      <Border Style="{StaticResource Card}" CornerRadius="8" Padding="24,20" Margin="0,0,0,12" DataContext="{Binding Running}">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <Grid Width="48" Height="48" Margin="0,0,20,0">
+            <Ellipse Fill="{DynamicResource SystemFillColorAttentionBackgroundBrush}"/>
+            <TextBlock Text="{Binding Glyph}"
+                       Style="{StaticResource Glyph}"
+                       FontSize="22"
+                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+            <Control Style="{StaticResource Ring}" Visibility="{Binding Glyph, Converter={StaticResource Hide}}"/>
+          </Grid>
+          <StackPanel Grid.Column="1" VerticalAlignment="Center">
+            <TextBlock Text="{Binding Headline}" Style="{StaticResource Subtitle}" AutomationProperties.LiveSetting="Polite"/>
+            <TextBlock Text="{Binding Summary}" Style="{StaticResource Muted}" Margin="0,2,0,0"/>
+          </StackPanel>
+          <Button Grid.Column="2"
+                  Content="{Binding StopAllText}"
+                  Style="{DynamicResource AccentButtonStyle}"
+                  MinWidth="132"
+                  Padding="20,8"
+                  Margin="24,0,0,0"
+                  VerticalAlignment="Center"
+                  Click="OnStopAll"
+                  IsEnabled="{Binding CanStopAll}"
+                  Visibility="{Binding StopAllText, Converter={StaticResource Show}}"/>
+        </Grid>
+      </Border>
+
+      <ItemsControl ItemsSource="{Binding Running.Idle}"
+                    ItemTemplate="{StaticResource RunningCell}"
+                    Focusable="False"
+                    AutomationProperties.Name="Can be stopped now"/>
+      <Expander Header="{Binding Running.InUseTitle}"
+                Style="{StaticResource Fold}"
+                Visibility="{Binding Running.InUseTitle, Converter={StaticResource Show}}">
+        <ItemsControl ItemsSource="{Binding Running.InUse}" ItemTemplate="{StaticResource RunningCell}" Focusable="False"/>
+      </Expander>
+      <Expander Header="{Binding Running.OthersTitle}"
+                Style="{StaticResource Fold}"
+                Margin="0,4,0,0"
+                Visibility="{Binding Running.OthersTitle, Converter={StaticResource Show}}">
+        <StackPanel>
+          <TextBlock Text="No window is open, but Stellwerk does not know what these are for. Stop one only if you recognise it."
+                     Style="{StaticResource Caption}"
+                     Margin="4,0,0,10"/>
+          <ItemsControl ItemsSource="{Binding Running.Others}" ItemTemplate="{StaticResource RunningCell}" Focusable="False"/>
+        </StackPanel>
+      </Expander>
+
+      <TextBlock Text="Let Stellwerk do it" Style="{StaticResource Section}"/>
+      <c:SettingsCard Glyph="{x:Static c:Glyphs.Power}" Title="Close programs after each start" Detail="{Binding AfterStart.Text}">
+        <CheckBox IsChecked="{Binding AfterStart.IsOn}"
+                  Style="{StaticResource Switch}"
+                  AutomationProperties.Name="Close programs after each start"/>
+      </c:SettingsCard>
+      <Expander Header="{Binding AfterStart.ChoicesTitle}" Style="{StaticResource Fold}" Margin="48,0,0,8">
+        <ItemsControl ItemsSource="{Binding AfterStart.Choices}" Focusable="False" Margin="0,0,0,4">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="{x:Type l:StartChoice}">
+              <CheckBox Content="{Binding Name}" IsChecked="{Binding IsChosen}"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Expander>
+      <c:SettingsCard Glyph="{x:Static c:Glyphs.Clock}" Title="Stop unused services automatically" Detail="{Binding AutoStop.Text}">
+        <CheckBox IsChecked="{Binding AutoStop.IsOn}"
+                  Style="{StaticResource Switch}"
+                  AutomationProperties.Name="Stop unused services automatically"/>
+      </c:SettingsCard>
+
+      <TextBlock Text="Worth a look"
+                 Style="{StaticResource Section}"
+                 Visibility="{Binding Hints.Hints.Count, Converter={StaticResource Show}}"/>
+      <ItemsControl ItemsSource="{Binding Hints.Hints}" ItemTemplate="{StaticResource HintCell}" Focusable="False"/>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

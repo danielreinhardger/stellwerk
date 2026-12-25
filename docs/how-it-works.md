@@ -1,0 +1,22 @@
+# How Stellwerk works
+
+For people who want to know what happens behind a button. [architecture.md](architecture.md) explains how the program is built.
+
+- The window runs without administrator rights. For system changes it starts itself once with them, for that batch only. This matters because Administrator protection runs elevated programs under a separate account, which would see the wrong user profile.
+- Before the first change, the previous values are written to `%LOCALAPPDATA%\Stellwerk\journal`. A run that was interrupted can still be undone.
+- noid-privacy comes from its official GitHub release. Which version, and its SHA-256, is written down in the source of Stellwerk, and Stellwerk runs no other download with administrator rights. A newer version therefore needs a new version of Stellwerk.
+- noid-privacy is unpacked to `C:\Program Files\Stellwerk\noid-privacy`, where its backups also live. Do not delete that folder while you may still want to undo.
+- **"Nobody uses it"** means: no other program needs it, and it did no work in the last seconds. For services, the signs of use are under `idle` in `services.json`: running programs, client DLLs loaded by other programs, or a connected VPN. For programs in `background.json`: no open window, and none of the programs under `usedWith` is running. Everything else without a window is listed separately, because only you can judge it.
+- **"Stop all"** asks first when something among it does not come back by itself, such as Steam, or may have been started on purpose.
+- **Recommended** is only what costs hardly anyone anything on any PC. Everything else on the lists is an offer, and its text says what you lose. On a PC that belongs to a company domain or is under device management nothing is recommended.
+- **The forecast** adds up what would end if you stopped everything unused, made the recommended service changes and removed the recommended apps that are running. A process that several services share only counts when all of them stop. Memory is what those programs hold for themselves, so Windows usually frees a little more.
+- **Processes, threads and handles** are counted as in Task Manager. Point at an entry on Home to see what it takes.
+- **CPU**: load and clock speed come from the same counters as in Task Manager. Power is what the CPU package reports. Deep sleep is the time spent in sleep states below C1. If the BIOS offers none, which Windows logs at every start, Home says so, because no amount of tidying can change that.
+- **Details** open with the arrow on an entry. "Used before" comes from Stellwerk's own notes in `%LOCALAPPDATA%\Stellwerk\usage.json`, because Windows keeps no such record. They only cover services and background programs on Stellwerk's lists, only while Stellwerk is open, and never leave this PC. Other programs you open are not noted.
+- **Windows settings** that belong to you and are protected as policies are written by the approved helper through your user id, because it runs under another account. It only touches values that are listed in `settings.json`.
+- **Batches such as updates** run one step after the other, and each row shows where it is. **Stop after this one** finishes the present step and leaves the rest untouched. Changes that need approval run as one block and cannot be stopped halfway.
+- **Stopping a service without a prompt** works through the scheduled task "Stellwerk - stop on request", which the installer creates. It runs as SYSTEM and any program on this PC can start it, but it only stops services from the list, only when nothing uses them, and Windows starts those again on request. Without the task, Stellwerk asks for approval.
+- **Closing after each start** is a scheduled task that starts Stellwerk without a window, one minute after you sign in and with your normal rights. For five minutes it closes what you chose, as soon as nobody uses it. What comes back after that stays, because something needs it. Turning it on needs one approval, changing the choice needs none. The choice is in `%LOCALAPPDATA%\Stellwerk\after-start.json`. Nothing is chosen at first.
+- **Automatic stopping** is a separate task that checks every 5 minutes and stops a listed service after 10 minutes without use. It is off until you turn it on.
+- Gaming Services are never stopped, because they refuse to and running Xbox games may need them.
+- All lists are in `src/Stellwerk.Core/Catalog`.

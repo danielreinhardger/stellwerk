@@ -1,0 +1,68 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Entry of the menu with the accent marker on the left and a badge on the right -->
+  <Style x:Key="NavItem" TargetType="ListBoxItem">
+    <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}"/>
+    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+    <Setter Property="ToolTip" Value="{Binding Title}"/>
+    <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ListBoxItem">
+          <Border x:Name="Surface" Style="{StaticResource HoverSurface}" Height="36" Margin="4,2">
+            <Grid>
+              <Rectangle Width="3"
+                         Height="16"
+                         RadiusX="1.5"
+                         RadiusY="1.5"
+                         HorizontalAlignment="Left"
+                         Fill="{DynamicResource AccentFillColorDefaultBrush}"
+                         RenderTransformOrigin="0.5,0.5">
+                <Rectangle.RenderTransform>
+                  <ScaleTransform x:Name="MarkerSize" ScaleY="0"/>
+                </Rectangle.RenderTransform>
+              </Rectangle>
+              <DockPanel>
+                <TextBlock Text="{Binding Glyph}" Style="{StaticResource Glyph}" Width="40"/>
+                <Border DockPanel.Dock="Right"
+                        MinWidth="16"
+                        Height="16"
+                        CornerRadius="8"
+                        Padding="5,0"
+                        Margin="0,0,12,0"
+                        Background="{DynamicResource AccentFillColorDefaultBrush}"
+                        Visibility="{Binding Badge, Converter={StaticResource Show}}">
+                  <TextBlock Text="{Binding Badge}"
+                             FontSize="11"
+                             Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"
+                             HorizontalAlignment="Center"
+                             VerticalAlignment="Center"/>
+                </Border>
+                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" Margin="4,0,0,0"/>
+              </DockPanel>
+            </Grid>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsSelected" Value="True">
+              <Setter TargetName="Surface" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+              <Trigger.EnterActions>
+                <BeginStoryboard>
+                  <Storyboard Storyboard.TargetName="MarkerSize" Storyboard.TargetProperty="ScaleY">
+                    <DoubleAnimation To="1" Duration="0:0:0.17" EasingFunction="{StaticResource Out}"/>
+                  </Storyboard>
+                </BeginStoryboard>
+              </Trigger.EnterActions>
+              <Trigger.ExitActions>
+                <BeginStoryboard>
+                  <Storyboard Storyboard.TargetName="MarkerSize" Storyboard.TargetProperty="ScaleY">
+                    <DoubleAnimation To="0" Duration="0:0:0.1"/>
+                  </Storyboard>
+                </BeginStoryboard>
+              </Trigger.ExitActions>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+</ResourceDictionary>

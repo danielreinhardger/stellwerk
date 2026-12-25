@@ -1,0 +1,63 @@
+[
+  {"id": "search-web", "recommended": true, "title": "No web results in Windows Search", "what": "Search shows only your apps, files and settings, without Bing results and suggestions.", "group": "Search and tips", "glyph": "E721", "effect": "Takes effect after you sign in again.", "values": [
+    {"key": "HKCU\\Software\\Policies\\Microsoft\\Windows\\Explorer", "name": "DisableSearchBoxSuggestions", "data": "dword:1"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\Windows Search", "name": "AllowCortana", "data": "dword:0"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\Windows Search", "name": "CortanaConsent", "data": "dword:0"}
+  ] },
+  {"id": "tips", "recommended": true, "title": "No tips, suggestions and advertised apps", "what": "Turns off suggestions in Start, Settings and notifications, and stops Windows from installing advertised apps.", "group": "Search and tips", "glyph": "E7E7", "effect": "Takes effect after you sign in again.", "values": [
+    {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SubscribedContent-310093Enabled", "data": "dword:0"},
+    {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SubscribedContent-338388Enabled", "data": "dword:0"},
+    {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SystemPaneSuggestionsEnabled", "data": "dword:0"},
+    {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "Start_IrisRecommendations", "data": "dword:0"},
+    {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SubscribedContent-338389Enabled", "data": "dword:0"},
+    {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SoftLandingEnabled", "data": "dword:0"},
+    {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SubscribedContent-338393Enabled", "data": "dword:0"},
+    {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SubscribedContent-353694Enabled", "data": "dword:0"},
+    {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SubscribedContent-353696Enabled", "data": "dword:0"},
+    {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SubscribedContent-353698Enabled", "data": "dword:0"},
+    {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\SystemSettings\\AccountNotifications", "name": "EnableAccountNotifications", "data": "dword:0"},
+    {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\UserProfileEngagement", "name": "ScoobeSystemSettingEnabled", "data": "dword:0"},
+    {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "ShowSyncProviderNotifications", "data": "dword:0"},
+    {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SilentInstalledAppsEnabled", "data": "dword:0"},
+    {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "PreInstalledAppsEnabled", "data": "dword:0"},
+    {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "OemPreInstalledAppsEnabled", "data": "dword:0"},
+    {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings\\Windows.SystemToast.Suggested", "name": "Enabled", "data": "dword:0"},
+    {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Mobility", "name": "OptedIn", "data": "dword:0"},
+    {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "Start_AccountNotifications", "data": "dword:0"},
+    {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings\\Windows.SystemToast.BackupReminder", "name": "Enabled", "data": "dword:0"},
+    {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\CDP", "name": "EnablePromotionalAppsForShare", "data": "dword:0"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\CloudContent", "name": "DisableCopilotPinScreen", "data": "dword:1"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\CloudContent", "name": "DisableGetStarted", "data": "dword:1"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\Explorer", "name": "HideRecommendedPersonalizedSites", "data": "dword:1"}
+  ] },
+  {"id": "edge-ads", "recommended": true, "title": "No ads and shopping offers in Edge", "what": "Removes the news feed, rewards, shopping and other offers from Edge.", "group": "Search and tips", "glyph": "E774", "effect": "Takes effect the next time Edge starts. Edge then says that it is managed by an organisation.", "values": [
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Edge", "name": "NewTabPageContentEnabled", "data": "dword:0"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Edge", "name": "NewTabPageHideDefaultTopSites", "data": "dword:1"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Edge", "name": "EdgeShoppingAssistantEnabled", "data": "dword:0"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Edge", "name": "TabServicesEnabled", "data": "dword:0"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Edge", "name": "AlternateErrorPagesEnabled", "data": "dword:0"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Edge", "name": "UserFeedbackAllowed", "data": "dword:0"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Edge", "name": "ShowRecommendationsEnabled", "data": "dword:0"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Edge", "name": "WalletDonationEnabled", "data": "dword:0"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Edge", "name": "HideFirstRunExperience", "data": "dword:1"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Edge", "name": "ShowMicrosoftRewards", "data": "dword:0"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Edge", "name": "DefaultBrowserSettingEnabled", "data": "dword:0"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Edge", "name": "DefaultBrowserSettingsCampaignEnabled", "data": "dword:0"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Edge", "name": "SpotlightExperiencesAndRecommendationsEnabled", "data": "dword:0"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Edge", "name": "ShowAcrobatSubscriptionButton", "data": "dword:0"}
+  ] },
+  {"id": "edge-background", "recommended": true, "title": "Edge runs only while it is open", "what": "Edge no longer starts ahead of time with Windows or stays in memory after you close it.", "group": "Running ahead of time", "glyph": "E7E8", "effect": "Takes effect the next time Edge starts. Edge then says that it is managed by an organisation.", "values": [
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Edge", "name": "StartupBoostEnabled", "data": "dword:0"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Edge", "name": "BackgroundModeEnabled", "data": "dword:0"}
+  ] },
+  {"id": "explorer-preload", "title": "File Explorer is not loaded ahead of time", "what": "Saves a little memory. In return, the first File Explorer window opens a bit slower.", "group": "Running ahead of time", "glyph": "E838", "effect": "Takes effect after you sign in again.", "values": [
+    {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "ShouldPrelaunchFileExplorer", "data": "dword:0"}
+  ] },
+  {"id": "no-auto-restart", "title": "No automatic restart while you are signed in", "what": "After an update, Windows waits until you restart yourself. It can still insist when an update is overdue.", "group": "Comfort", "glyph": "E777", "effect": "Windows Update then says that some settings are managed by an organisation.", "values": [
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU", "name": "NoAutoRebootWithLoggedOnUsers", "data": "dword:1"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU", "name": "AUOptions", "data": "dword:4"}
+  ] },
+  {"id": "end-task", "recommended": true, "title": "End task in the taskbar menu", "what": "Right-click an app in the taskbar to end it at once when it hangs.", "group": "Comfort", "glyph": "E711", "values": [
+    {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarDeveloperSettings", "name": "TaskbarEndTask", "data": "dword:1"}
+  ] }
+]

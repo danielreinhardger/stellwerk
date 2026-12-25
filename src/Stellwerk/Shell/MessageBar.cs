@@ -1,0 +1,83 @@
+using Stellwerk.Common;
+
+namespace Stellwerk.Shell;
+
+/// <param name="ActionText">The text of a button, or "" for none.</param>
+public sealed record Message(string Title, string Text = "", Tone Tone = Tone.Good, string ActionText = "", Action? Action = null);
+
+/// <summary>The message at the bottom of the window. While something runs it shows how far that is.</summary>
+public sealed class MessageBar : Observable
+{
+    static readonly TimeSpan TimeToRead = TimeSpan.FromSeconds(6), TimeToAct = TimeSpan.FromSeconds(10);
+
+    bool _isOpen, _isBusy, _isRaised, _showsProgress;
+    string _title = "", _text = "", _actionText = "";
+    Tone _tone;
+    double _progress;
+    Action? _action;
+    int _latestMessage;
+
+    public bool IsOpen { get => _isOpen; set => Set(ref _isOpen, value); }
+    /// <summary>Something runs. The message then stays and cannot be closed.</summary>
+    public bool IsBusy { get => _isBusy; private set => Set(ref _isBusy, value); }
+    /// <summary>A page shows its own bar at the bottom, so the message moves above it.</summary>
+    public bool IsRaised { get => _isRaised; set => Set(ref _isRaised, value); }
+
+    public string Title { get => _title; private set => Set(ref _title, value); }
+    public string Text { get => _text; set => Set(ref _text, value); }
+    public Tone Tone { get => _tone; private set => Set(ref _tone, value); }
+    public string ActionText { get => _actionText; private set => Set(ref _actionText, value); }
+
+    /// <summary>A batch runs step by step, so the message shows the present step and how much is done.</summary>
+    public bool ShowsProgress { get => _showsProgress; private set => Set(ref _showsProgress, value); }
+    /// <summary>How much is done, 0 to 1.</summary>
+    public double Progress { get => _progress; set => Set(ref _progress, value); }
+
+    /// <summary>Shows a message for a while. Errors stay until they are closed.</summary>
+    public void Show(Message message)
+    {
+        Fill(message);
+        IsOpen = true;
+        if (message.Tone != Tone.Bad) _ = CloseLaterAsync(_latestMessage, message.ActionText == "" ? TimeToRead : TimeToAct);
+    }
+
+    async Task CloseLaterAsync(int message, TimeSpan time)
+    {
+        await Task.Delay(time);
+        if (message == _latestMessage && !IsBusy) IsOpen = false;
+    }
+
+    /// <summary>From now on something runs.</summary>
+    public void Begin(string title)
+    {
+        Fill(new(title, Tone: Tone.None));
+        (IsBusy, IsOpen) = (true, true);
+    }
+
+    /// <summary>It has ended. Closes the bar unless a message about the result follows.</summary>
+    public void End()
+    {
+        (IsBusy, ShowsProgress, Progress, IsOpen) = (false, false, 0, false);
+    }
+
+    /// <summary>Shows progress step by step and offers a button for as long as it runs.</summary>
+    public void FollowSteps(string text, string actionText, Action action)
+    {
+        ShowsProgress = true;
+        (Text, ActionText, _action) = (text, actionText, action);
+    }
+
+    public void RunAction()
+    {
+        var action = _action;
+        (ActionText, _action) = ("", null);
+        if (!IsBusy) IsOpen = false;
+        action?.Invoke();
+    }
+
+    void Fill(Message message)
+    {
+        _latestMessage++;
+        (Title, Text, Tone, ActionText, _action) = (message.Title, message.Text, message.Tone, message.ActionText, message.Action);
+    }
+}

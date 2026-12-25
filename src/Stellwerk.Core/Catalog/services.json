@@ -1,0 +1,37 @@
+{
+  "trim": [
+    { "name": "iphlpsvc", "target": "Disabled", "glyph": "E839", "lose": "IPv6 transition tunnels (6to4, Teredo, IP-HTTPS), which some Xbox games and company networks use, and port forwarding with netsh. Normal Ethernet and IPv6 keep working." },
+    { "name": "lfsvc", "target": "Disabled", "glyph": "E81D", "lose": "Location for apps, automatic time zone, Find my device, and Night light from sunset to sunrise." },
+    { "name": "AppMgmt", "target": "Disabled", "glyph": "E8F1", "lose": "Software deployment by a company domain." },
+    { "name": "PcaSvc", "target": "Disabled", "glyph": "E9CE", "lose": "Compatibility pop-ups for old installers." },
+    { "name": "DiagTrack", "target": "Disabled", "recommended": true, "glyph": "E9D9", "lose": "Diagnostic data sent to Microsoft. The Windows Insider Program and some company reports need it." },
+    { "name": "PimIndexMaintenanceSvc", "target": "Disabled", "glyph": "E779", "lose": "Contact search in the Windows mail and contacts apps." },
+    { "name": "UserDataSvc", "target": "Disabled", "glyph": "E77B", "lose": "App access to Windows contacts, calendar and mail." },
+    { "name": "UnistoreSvc", "target": "Disabled", "glyph": "E787", "lose": "The store behind both, including events in the taskbar calendar." },
+    { "name": "CDPUserSvc", "target": "Disabled", "glyph": "E8EA", "lose": "Phone Link, Nearby Share, the cross-device clipboard and Night light." },
+    { "name": "StiSvc", "target": "Manual", "picture": "%SystemRoot%\\System32\\wiashext.dll,2", "for": "For scanners and cameras.", "back": "Starts again when you scan.", "glyph": "E8FE", "lose": "Nothing when you scan from the PC. The scan button on the scanner may do nothing until you plug it in again.",
+      "idle": { "processes": ["ScanApp", "WFS", "NAPS2", "NAPS2.Worker"], "modules": ["sti.dll", "wiaaut.dll", "wiadss.dll"] } },
+    { "name": "WSLService", "target": "Manual", "recommended": true, "for": "Runs Linux inside Windows.", "back": "Starts again when you use wsl.", "glyph": "E756", "lose": "Nothing. It starts when you run wsl.",
+      "idle": { "processes": ["wsl", "wslg", "wslhost", "wslrelay", "vmmemWSL"] } },
+    { "name": "vmcompute", "target": "Manual", "recommended": true, "title": "Hyper-V virtual machines", "for": "Runs virtual machines for WSL and Claude's Cowork.", "back": "Starts again when one of them needs it.", "glyph": "E977", "lose": "Nothing. It starts when WSL or Cowork needs a virtual machine.",
+      "idle": { "virtualMachine": true, "processes": ["wsl", "dockerd", "containerd"] } },
+    { "name": "GameInputRedistService", "target": "Manual", "recommended": true, "picture": "%SystemRoot%\\System32\\joy.cpl", "title": "GameInput", "for": "Reads controllers in games.", "back": "Starts again with the next game that needs it.", "glyph": "E7FC", "lose": "Nothing. It starts when a game or controller needs it.",
+      "idle": { "modules": ["GameInput.dll", "GameInputRedist.dll"] } },
+    { "name": "ClickToRunSvc", "target": "Manual", "for": "Updates Office.", "back": "Starts again with Office.", "glyph": "E895", "lose": "Office only updates while an Office app is open. Office updates tend to set this back.",
+      "idle": { "processes": ["WINWORD", "EXCEL", "POWERPNT", "OUTLOOK", "ONENOTE", "MSACCESS", "MSPUB", "VISIO", "WINPROJ", "OfficeC2RClient", "OfficeClickToRun"] } },
+    { "name": "RasMan", "target": "Manual", "picture": "%SystemRoot%\\System32\\netshell.dll,0", "for": "For VPN connections built into Windows.", "back": "Starts again when you connect a VPN.", "glyph": "E705", "lose": "Nothing for a VPN that you connect yourself. One that has to connect before you sign in may not.",
+      "idle": { "vpn": true, "processes": ["rasphone", "rasdial"] } },
+    { "name": "GamingServices", "target": "Manual", "recommended": true, "picture": "appx:Microsoft.GamingApp_8wekyb3d8bbwe", "for": "For Xbox and Game Pass games.", "back": "Starts again with an Xbox game.", "glyph": "E990", "lose": "Nothing. Xbox and Game Pass start it. It may keep running until the next restart." },
+    { "name": "GamingServicesNet", "target": "Manual", "recommended": true, "picture": "appx:Microsoft.GamingApp_8wekyb3d8bbwe", "title": "Gaming Services (network)", "for": "Network part of Gaming Services.", "back": "Starts again with an Xbox game.", "glyph": "E990", "lose": "Nothing. Same as Gaming Services." },
+    { "name": "EABackgroundService", "target": "Manual", "recommended": true, "title": "EA background service", "for": "Background part of the EA app.", "back": "Starts again with the EA app.", "glyph": "E7FC", "lose": "Nothing. The EA app starts it.",
+      "idle": { "processes": ["EADesktop", "EALauncher", "EALocalHostSvc", "Origin", "EAAntiCheat.GameService", "EAAntiCheat.GameServiceLauncher"] } },
+    { "name": "InstallService", "target": "Manual", "recommended": true, "picture": "appx:Microsoft.WindowsStore_8wekyb3d8bbwe", "for": "Installs and updates Store apps.", "back": "Starts again when the Store needs it.", "glyph": "E719", "lose": "Nothing. The Microsoft Store starts it.",
+      "idle": { "processes": ["WinStore.App", "winget", "WindowsPackageManagerServer", "AppInstallerCLI"] } }
+  ],
+  "keep": [
+    { "name": "LanmanServer", "why": "Shares your folders and printers with other devices. Some programs switch it back on." },
+    { "name": "DisplayEnhancementService", "why": "Controls brightness and night light. On one PC, sign-ins got stuck while it was off." },
+    { "name": "NvContainerLocalSystem", "why": "The NVIDIA overlay needs it for GPU load, temperature and power." },
+    { "name": "CoworkVMService", "why": "Claude's Cowork feature needs it." }
+  ]
+}

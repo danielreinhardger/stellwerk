@@ -1,0 +1,60 @@
+using Stellwerk.Core.Pc;
+using Stellwerk.Core.Services;
+
+namespace Stellwerk.Tests.Services;
+
+public class ServiceCatalogTests
+{
+    static readonly ServiceCatalog Catalog = ServiceCatalog.Default;
+
+    [Fact]
+    public void Never_touches_critical_services()
+    {
+        Assert.NotEmpty(Catalog.Trim);
+        Assert.All(Catalog.Trim, rule =>
+        {
+            Assert.False(ServiceCatalog.IsCritical(rule.Name));
+            Assert.Contains(rule.Target, new[] { StartType.Manual, StartType.Disabled });
+        });
+        Assert.DoesNotContain(Catalog.OnDemand, rule => ServiceCatalog.IsCritical(rule.Name));
+        Assert.True(ServiceCatalog.IsCritical("rpcss"));
+    }
+
+    [Fact]
+    public void No_service_is_both_changed_and_kept() =>
+        Assert.Empty(Catalog.Trim.Select(t => t.Name).Intersect(Catalog.Keep.Select(k => k.Name), StringComparer.OrdinalIgnoreCase));
+
+    [Fact]
+    public void Only_manual_services_that_can_be_judged_are_stopped_on_demand()
+    {
+        var names = Catalog.OnDemand.Select(r => r.Name).ToList();
+        Assert.Contains("StiSvc", names);
+        Assert.DoesNotContain("GamingServices", names);
+        Assert.All(Catalog.OnDemand, rule =>
+        {
+            Assert.Equal(StartType.Manual, rule.Target);
+            Assert.True(rule.Idle!.Vpn || rule.Idle.VirtualMachine || rule.Idle.Processes?.Length > 0 || rule.Idle.Modules?.Length > 0);
+        });
+    }
+
+    [Fact]
+    public void Explains_every_service_that_can_be_stopped() => Assert.All(Catalog.OnDemand, rule =>
+    {
+        Assert.False(string.IsNullOrEmpty(rule.For));
+        Assert.False(string.IsNullOrEmpty(rule.Back));
+    });
+
+    /// <summary>Whoever clicks "Select recommended" does not read each line.</summary>
+    [Fact]
+    public void Recommends_only_what_starts_again_by_itself() => Assert.All(Catalog.Trim.Where(r => r.Recommended && r.Name != "DiagTrack"),
+        rule => Assert.Equal((StartType.Manual, "Nothing."), (rule.Target, rule.Lose.Split(' ')[0])));
+
+    [Fact]
+    public void Finds_services_in_any_spelling()
+    {
+        Assert.Equal("StiSvc", Catalog.RuleFor("stisvc")?.Name);
+        Assert.Null(Catalog.RuleFor("LanmanServer"));       // on the list, but only to be left alone
+        Assert.True(Catalog.Knows("lanmanserver"));
+        Assert.False(Catalog.Knows("no-such-service"));
+    }
+}

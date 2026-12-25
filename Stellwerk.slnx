@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Stellwerk.Core/Stellwerk.Core.csproj" />
+    <Project Path="src/Stellwerk/Stellwerk.csproj" />
+  </Folder>
+  <Project Path="tests/Stellwerk.Tests/Stellwerk.Tests.csproj">
+    <Platform Project="x64" />
+  </Project>
+</Solution>

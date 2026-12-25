@@ -1,0 +1,65 @@
+using Stellwerk.Common;
+using Stellwerk.Core.Changes;
+using Stellwerk.Core.Pc;
+using Stellwerk.Core.Running;
+using Stellwerk.Core.Services;
+
+namespace Stellwerk.Details;
+
+/// <summary>What is known about a service.</summary>
+public sealed class ServiceDetails(Journal journal, UsageLog usage)
+{
+    /// <param name="running">What Home knows about it, if it is asked from there.</param>
+    public IReadOnlyList<Fact> Of(string service, RunningItem? running = null)
+    {
+        var rule = ServiceCatalog.Default.RuleFor(service);
+        var now = ServiceTable.Read().Find(s => s.Is(service));
+        var canBeJudged = rule?.Idle is not null;
+        return new FactSheet
+        {
+            { "What it does", WhatItDoes(service, now) },
+            { "Used right now", canBeJudged ? Describe.UsedNow(running) : null },
+            { "Used before", canBeJudged ? Describe.UsedBefore(usage, RunningItem.IdOfService(service), running) : null },
+            { "Running", Running(now) },
+            { "Activity", running is null ? null : Describe.Activity(running) },
+            { "Starts", Starts(WindowsServices.StartTypeOf(service)) },
+            { "Counts as used", rule?.Idle is { } idle ? CountsAsUsed(idle) : null },
+            { "Without it, you lose", rule?.Lose },
+            { "Last change here", Describe.LastChange(journal, ServiceOperation.Id, service) },
+            { "Service name", service },
+            { "File", WindowsServices.FileOf(service) is { } file ? Describe.File(file) : null },
+        };
+    }
+
+    /// <summary>Some vendors only repeat the name, which is no answer.</summary>
+    static string? WhatItDoes(string service, RunningService? now)
+    {
+        var description = WindowsServices.Description(service);
+        return description == now?.Display ? null : description;
+    }
+
+    static string Running(RunningService? now) => now is not null && ProcessTable.Read().Find(now.Pid) is { } process
+        ? $"Since {Format.Since(process.Created)}. Process {process.Pid}."
+        : "No";
+
+    internal static string Starts(string? startType) => startType switch
+    {
+        null => "Unknown",
+        StartType.Manual => "Only when something asks for it (Manual)",
+        StartType.Disabled => "Never (Disabled)",
+        _ => $"With Windows ({startType})",
+    };
+
+    internal static string CountsAsUsed(IdleRule rule)
+    {
+        var signs = new List<string>();
+        if (rule.Processes is { } programs) signs.Add($"while {AnyOf(programs)} runs");
+        if (rule.Modules is { } modules) signs.Add($"while any program has loaded {AnyOf(modules)}");
+        if (rule.Vpn) signs.Add("while a VPN is connected");
+        if (rule.VirtualMachine) signs.Add("while a virtual machine runs");
+        var text = string.Join(", or ", signs);
+        return text == "" ? "" : char.ToUpper(text[0]) + text[1..];
+    }
+
+    static string AnyOf(string[] names) => names.Length == 1 ? names[0] : $"{string.Join(", ", names[..^1])} or {names[^1]}";
+}

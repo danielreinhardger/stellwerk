@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <StartupObject>Stellwerk.Program</StartupObject>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Part of this program runs with administrator rights, so the user's environment must not add code to it. -->
+    <AppHostDotNetSearch>Global</AppHostDotNetSearch>
+    <StartupHookSupport>false</StartupHookSupport>
+    <ApplicationIcon>stellwerk.ico</ApplicationIcon>
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <Description>Reversible tuning for Windows 11</Description>
+    <Product>Stellwerk</Product>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="stellwerk.ico" />
+    <!-- The licences ask for their text to come with every copy. -->
+    <Content Include="..\..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\licenses\*" LinkBase="licenses" CopyToOutputDirectory="PreserveNewest" />
+    <InternalsVisibleTo Include="Stellwerk.Tests" />
+    <ProjectReference Include="..\Stellwerk.Core\Stellwerk.Core.csproj" />
+  </ItemGroup>
+</Project>
