@@ -1,0 +1,31 @@
+name: Release
+
+# A version tag makes the download from exactly that source. It stays a draft until someone has tried it and publishes it.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  download:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 11.0.x
+      - name: The tag fits the version
+        run: |
+          $version = dotnet msbuild src/Stellwerk -getProperty:Version
+          if (-not "v$version.".StartsWith("$env:TAG.")) { throw "The tag is $env:TAG, but Directory.Build.props says $version." }
+      - run: dotnet test tests/Stellwerk.Tests -c Release
+      - run: dotnet publish src/Stellwerk -c Release -r win-x64 --self-contained false -o out/app
+      - run: |
+          Copy-Item Install.ps1 out
+          Compress-Archive out/* "Stellwerk-$env:TAG.zip"
+          gh release create $env:TAG "Stellwerk-$env:TAG.zip" --draft --verify-tag --title $env:TAG --generate-notes

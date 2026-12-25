@@ -12,19 +12,34 @@ limits listed [below](#what-undo-can-and-cannot-do).
 ## Install
 
 You need Windows 11 on a PC with an Intel or AMD processor, [PowerShell 7](https://aka.ms/powershell) (the one that comes with Windows is
-older) and the [.NET 11 SDK](https://dotnet.microsoft.com/download). There is no ready-made download: you build it from the source. Run this
-in a folder of your own, such as Documents:
+older) and the [.NET 11 Desktop Runtime](https://dotnet.microsoft.com/download). winget can get both:
+
+```powershell
+winget install --exact --id Microsoft.PowerShell
+winget install --exact --id Microsoft.DotNet.DesktopRuntime.11
+```
+
+Then download the ZIP file of the [latest release](https://github.com/danielreinhardger/stellwerk/releases/latest), open PowerShell 7 in the
+folder with the download, and run this with the name of your file:
+
+```powershell
+Unblock-File .\Stellwerk-v0.1.zip
+Expand-Archive .\Stellwerk-v0.1.zip
+.\Stellwerk-v0.1\Install.ps1
+```
+
+The first line is needed because Windows does not run scripts from the internet that nobody signed. The installer asks for approval once,
+copies the app to `C:\Program Files\Stellwerk` and adds a Start menu entry. The app is not signed either, so Smart App Control may block it
+on PCs where that is on.
+
+`.\Install.ps1 -Uninstall` removes it again. Undo your changes first, because only Stellwerk can do that. The installer reminds you.
+
+**From the source:** with the [.NET 11 SDK](https://dotnet.microsoft.com/download) installed, the same script builds the app first.
 
 ```powershell
 git clone https://github.com/danielreinhardger/stellwerk
-cd stellwerk
-.\Install.ps1
+.\stellwerk\Install.ps1
 ```
-
-This builds the app, asks for approval once, copies it to `C:\Program Files\Stellwerk` and adds a Start menu entry. If you downloaded a ZIP
-file instead of using git, Windows blocks the script until you run `Unblock-File .\Install.ps1`.
-
-`.\Install.ps1 -Uninstall` removes it again. Undo your changes first, because only Stellwerk can do that. The installer reminds you.
 
 ## Pages
 

@@ -145,6 +145,12 @@ What Stellwerk knows about services, programs, apps and settings is in `src/Stel
 
 Look at what changed, then enter version and SHA-256 in `Noid.Release`. GitHub shows the SHA-256 next to the file of the release.
 
+## A new version of Stellwerk
+
+1. Set `Version` in `Directory.Build.props` and push it.
+2. Push a tag such as `v0.1`. GitHub then runs the tests, builds the ZIP file with the app and `Install.ps1`, and puts it into a draft release.
+3. Download that ZIP file and install it the way the README says. Write what is new, then publish the draft.
+
 ## What must never change
 
 Undo records, tasks and choices of every user depend on these, so a test holds them in place:

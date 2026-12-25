@@ -1,8 +1,9 @@
 #Requires -Version 7
 <#
 .SYNOPSIS
-  Builds Stellwerk and installs it to C:\Program Files\Stellwerk with a Start menu entry.
+  Installs Stellwerk to C:\Program Files\Stellwerk with a Start menu entry.
 .DESCRIPTION
+  In the download from GitHub the app is ready next to this script. In a copy of the source it is built first.
   Program Files, because Stellwerk starts itself with administrator rights and should not sit where any program can replace it.
   The installer also adds a scheduled task without a schedule, which stops unused services when you click Stop.
 .PARAMETER Uninstall
@@ -44,10 +45,16 @@ if (-not $Elevated) {
     }
     else {
         if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') { throw 'Stellwerk only runs on PCs with an Intel or AMD processor.' }
-        $dist = Join-Path $PSScriptRoot 'dist'
-        if (Test-Path -LiteralPath $dist) { Remove-Item -LiteralPath $dist -Recurse -Force }      # nothing of an older build may slip in
-        dotnet publish "$PSScriptRoot\src\Stellwerk" -c Release -r win-x64 --self-contained false -o $dist -v q
-        if ($LASTEXITCODE) { throw 'The build failed.' }
+        $dist = Join-Path $PSScriptRoot 'app'
+        if (-not (Test-Path -LiteralPath $dist)) {
+            $dist = Join-Path $PSScriptRoot 'dist'
+            if (Test-Path -LiteralPath $dist) { Remove-Item -LiteralPath $dist -Recurse -Force }      # nothing of an older build may slip in
+            dotnet publish "$PSScriptRoot\src\Stellwerk" -c Release -r win-x64 --self-contained false -o $dist -v q
+            if ($LASTEXITCODE) { throw 'The build failed.' }
+        }
+        if (-not (Test-Path "$env:ProgramFiles\dotnet\shared\Microsoft.WindowsDesktop.App\11.*")) {
+            throw 'Stellwerk needs the .NET 11 Desktop Runtime. Get it with: winget install --exact --id Microsoft.DotNet.DesktopRuntime.11'
+        }
         $step = "-From $(Quote $dist) -Sum $(Get-Sum $dist)"
     }
     # The checksums travel on the command line that you approve, so nobody can swap this script or the files while you read the prompt.
@@ -86,7 +93,8 @@ try {
             New-Item $root -ItemType Directory -Force | Out-Null
             Copy-Item -LiteralPath $From $app -Recurse -Force
             # Checked where nobody else can write, so what was checked is what will run.
-            if ((Get-Sum $app) -ne $Sum) { throw 'The files were changed after the build, so nothing was installed.' }
+            if ((Get-Sum $app) -ne $Sum) { throw 'The files were changed on the way, so nothing was installed.' }
+            Get-ChildItem -LiteralPath $app -Recurse -File | Unblock-File      # Windows marks files from a download, and would ask at every start
         }
         catch { if (Test-Path $app) { Remove-Item $app -Recurse -Force }; if (Test-Path $old) { Move-Item $old $app }; throw }
         # Lets the Stop buttons work without an approval prompt each time. It only stops listed services that nothing uses.

@@ -9,15 +9,19 @@ Stellwerk itself is under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE), wh
 |---|---|---|---|
 | [Win11Debloat](https://github.com/Raphire/Win11Debloat) | Raphire | MIT, [full text](licenses/Win11Debloat.txt) | The registry values behind the Windows settings, in `src/Stellwerk.Core/Catalog/settings.json`. Titles, descriptions and code are Stellwerk's own |
 
-## Added when you build it
+## Added by the build
 
-These are not in the source. NuGet downloads them, and the build puts them next to `Stellwerk.exe`.
+These are not in the source. The build gets them from NuGet and puts them unchanged next to `Stellwerk.exe`, so they are also in the
+download of a release.
 
 | File | By | Licence |
 |---|---|---|
-| `System.ServiceProcess.ServiceController.dll` | Microsoft, .NET | [MIT](https://github.com/dotnet/dotnet/blob/main/LICENSE.TXT) |
-| `WinRT.Runtime.dll` ([C#/WinRT](https://github.com/microsoft/CsWinRT)) | Microsoft | [MIT](https://github.com/microsoft/CsWinRT/blob/master/LICENSE) |
+| `System.ServiceProcess.ServiceController.dll` | Microsoft, .NET | MIT, [full text](licenses/dotnet.txt) |
+| `WinRT.Runtime.dll` ([C#/WinRT](https://github.com/microsoft/CsWinRT)) | Microsoft | MIT, [full text](licenses/CsWinRT.txt) |
 | `Microsoft.Windows.SDK.NET.dll` | Microsoft | [Windows SDK licence terms](https://aka.ms/WinSDKLicenseURL) |
+
+Microsoft's [list of files that may be passed on](https://learn.microsoft.com/legal/windows-sdk/redist) names the last one. Whoever uses it or
+passes it on accepts Microsoft's terms for it.
 
 The .NET Desktop Runtime has to be installed separately. The tests also use [xUnit](https://github.com/xunit/xunit) (Apache 2.0) and
 [Microsoft.NET.Test.Sdk](https://github.com/microsoft/vstest) (MIT). Neither becomes part of the program.
