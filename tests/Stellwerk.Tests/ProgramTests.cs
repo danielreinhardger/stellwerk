@@ -21,6 +21,8 @@ public class ProgramTests
     [InlineData("--stop-now", "--screenshots", "x")]
     [InlineData("--stop-idle", "a")]
     [InlineData("--setup", "a")]
+    [InlineData("--remove", "a")]
+    [InlineData("--ask-remove", "a")]
     [InlineData("--elevated")]
     [InlineData("anything")]
     [InlineData("")]

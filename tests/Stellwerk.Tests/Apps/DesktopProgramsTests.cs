@@ -13,8 +13,9 @@ public class DesktopProgramsTests
     [InlineData("Microsoft .NET Runtime 10", "x", true)]
     [InlineData("Wargaming.net Game Center", "Wargaming.GameCenter", false)]
     [InlineData("Blender", "BlenderFoundation.Blender", false)]
-    public void Shared_parts_are_not_offered_for_removal(string name, string id, bool isRuntime) =>
-        Assert.Equal(isRuntime, DesktopPrograms.IsRuntime(name, id));
+    [InlineData("Stellwerk", @"ARP\Machine\X64\{710093A1}", true)]
+    public void Shared_parts_and_Stellwerk_itself_are_not_offered_for_removal(string name, string id, bool stays) =>
+        Assert.Equal(stays, DesktopPrograms.HasToStay(name, id));
 
     [Fact]
     public void Shortened_winget_names_still_match()

@@ -86,7 +86,9 @@ page    -> ListSource.Plan(rows)      change items, made by the operation they b
 | Switch | Started by | Rights | Does |
 |---|---|---|---|
 | `--elevated` | the window | administrator | one plan that the user approved |
-| `--setup` | `Install.ps1` | administrator | creates the task for `--stop-now` |
+| `--setup` | the installer | administrator | creates the task for `--stop-now` |
+| `--ask-remove` | the installer | the user's normal rights | asks whether to go on when changes are still in force |
+| `--remove` | the installer | administrator | removes the tasks and the answers |
 | `--stop-now` | a task on request | SYSTEM | stops services from the list that nobody uses |
 | `--stop-idle` | a task every 5 minutes, off at first | SYSTEM | the same, after 10 minutes without use |
 | `--after-start` | a task at sign-in, off at first | the user's normal rights | closes what the user chose |
@@ -148,8 +150,17 @@ Look at what changed, then enter version and SHA-256 in `Noid.Release`. GitHub s
 ## A new version of Stellwerk
 
 1. Set `Version` in `Directory.Build.props` and push it.
-2. Push a tag such as `v0.1`. GitHub then runs the tests, builds the ZIP file with the app and `Install.ps1`, and puts it into a draft release.
-3. Download that ZIP file and install it the way the README says. Write what is new, then publish the draft.
+2. Push a tag such as `v0.2`. GitHub then runs the tests, builds `Stellwerk.msi`, installs, updates and removes it once
+   (`installer/Try.ps1`), and puts it into a draft release.
+3. Download that file and open it. Write what is new, then publish the draft.
+
+`dotnet build installer -c Release` builds the same file here. WiX stays at 5.0.2, because newer versions ask for a maintenance fee agreement.
+
+Two decisions keep the file small. It was 57 MB before, and a tool against bloat should not be bloat:
+
+- **.NET is not in it.** It is shared with other programs, and Windows Update can keep it up to date. `installer/DotNet.wxs` offers to get it.
+- **`Pc/PackageInterfaces.cs` talks to the Store part of Windows directly.** The usual way is a target framework such as
+  `net11.0-windows10.0.26100.0`, which adds a library of 27 MB for about 15 calls.
 
 ## What must never change
 
@@ -160,7 +171,9 @@ Undo records, tasks and choices of every user depend on these, so a test holds t
 - the ids in `usage.json` (`svc:` and `app:`)
 - the ids in `settings.json`; undo needs the entry
 - the keys in `after-start.json` (`service:` and `program:`)
-- the switches `--setup`, `--stop-now`, `--stop-idle` and `--after-start`, which the installer and the scheduled tasks use
+- the switches `--setup`, `--stop-now`, `--stop-idle`, `--after-start`, `--ask-remove` and `--remove`, which the installer and the scheduled
+  tasks use
+- the `UpgradeCode` in `installer/Stellwerk.wxs`, by which Windows recognises the older version
 - the names of the three scheduled tasks
 
 ## Where it came from

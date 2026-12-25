@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
-using Windows.ApplicationModel;
-using Windows.Management.Deployment;
+using Stellwerk.Core.Pc;
 
 namespace Stellwerk.Core.Apps;
 
@@ -32,7 +31,7 @@ public static class StoreApps
     public static List<StoreApp> Removable()
     {
         var apps = new List<StoreApp>();
-        foreach (var package in new PackageManager().FindPackagesForUser(""))
+        foreach (var package in InstalledPackage.All())
         {
             try
             {
@@ -43,21 +42,20 @@ public static class StoreApps
         return [.. apps.OrderBy(a => a.Label)];
     }
 
-    static StoreApp? Describe(Package package)
+    static StoreApp? Describe(InstalledPackage package)
     {
-        if (package.IsFramework || package.IsResourcePackage || package.IsOptional) return null;
-        if (package.SignatureKind == PackageSignatureKind.System) return null;
-        var rule = AppCatalog.RuleFor(package.Id.Name);
-        if (rule is null && AppCatalog.IsProtected(package.Id.Name)) return null;
+        if (package.IsFramework || package.IsResource || package.IsOptional) return null;
+        if (package.Signature == PackageSignature.System) return null;
+        var rule = AppCatalog.RuleFor(package.Name);
+        if (rule is null && AppCatalog.IsProtected(package.Name)) return null;
 
         var label = rule?.Label ?? package.DisplayName;
-        if (string.IsNullOrWhiteSpace(label)) label = package.Id.Name;
-        return new(label, package.Id.FamilyName, VersionOf(package), rule, package.PublisherDisplayName,
-            package.InstalledDate.LocalDateTime, package.InstalledPath);
+        if (string.IsNullOrWhiteSpace(label)) label = package.Name;
+        return new(label, package.FamilyName, package.Version, rule, package.Publisher, package.Installed, package.Folder);
     }
 
     /// <summary>Installed version, or "" when it is not installed.</summary>
-    public static string Version(string family) => Main(family).FirstOrDefault() is { } package ? VersionOf(package) : "";
+    public static string Version(string family) => Main(family).FirstOrDefault()?.Version ?? "";
 
     public static string? DisplayName(string family)
     {
@@ -67,30 +65,13 @@ public static class StoreApps
 
     internal static void Remove(string family)
     {
-        foreach (var package in Main(family).ToList())
-            Finish(new PackageManager().RemovePackageAsync(package.Id.FullName).AsTask());
+        foreach (var package in Main(family).ToList()) package.Remove();
     }
 
-    /// <summary>Brings an app back from the copy that Windows may still have.</summary>
-    internal static void Register(string family) =>
-        Finish(new PackageManager().RegisterPackageByFamilyNameAsync(family, null, DeploymentOptions.None, null, null).AsTask());
-
-    static void Finish(Task<DeploymentResult> work)
-    {
-        var result = work.GetAwaiter().GetResult();
-        if (result.ExtendedErrorCode is not { } error) return;
-        throw new InvalidOperationException(string.IsNullOrWhiteSpace(result.ErrorText) ? error.Message : result.ErrorText);
-    }
+    public static byte[]? Logo(string family, int size) => Main(family).FirstOrDefault()?.ReadLogo(size);
 
     /// <summary>The app itself, without its language and scaling packages.</summary>
-    static IEnumerable<Package> Main(string family) =>
-        new PackageManager().FindPackagesForUser("", family).Where(p => !p.IsResourcePackage);
-
-    static string VersionOf(Package package)
-    {
-        var v = package.Id.Version;
-        return $"{v.Major}.{v.Minor}.{v.Build}.{v.Revision}";
-    }
+    static IEnumerable<InstalledPackage> Main(string family) => InstalledPackage.OfFamily(family).Where(p => !p.IsResource);
 
     /// <summary>Space an app takes. Files Windows does not let us see are left out.</summary>
     public static long SizeOf(string? folder)

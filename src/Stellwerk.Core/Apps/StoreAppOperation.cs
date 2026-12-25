@@ -1,5 +1,6 @@
 using Stellwerk.Core.Changes;
 using Stellwerk.Core.Common;
+using Stellwerk.Core.Pc;
 
 namespace Stellwerk.Core.Apps;
 
@@ -36,7 +37,7 @@ public sealed class StoreAppOperation : Operation
     public override void Undo(ChangeItem item, StepProgress progress)
     {
         if (IsInstalled(item)) return;      // came back by itself, perhaps in a newer version
-        try { StoreApps.Register(item.Target); }
+        try { InstalledPackage.Register(item.Target); }
         catch (Exception e) { InstallFromStore(item, progress, e); }
         if (!IsInstalled(item)) throw new InvalidOperationException("The app did not come back. Reinstall it from the Microsoft Store.");
     }

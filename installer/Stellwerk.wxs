@@ -1,0 +1,82 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <!-- Windows finds older versions by the UpgradeCode, so it must never change. -->
+  <Package Name="Stellwerk" Manufacturer="$(Publisher)" Version="$(Version)" UpgradeCode="710093A1-962E-46F1-A60E-2A051B290D85"
+           Scope="perMachine" Compressed="yes">
+    <SummaryInformation Description="Stellwerk $(Version)" />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Stellwerk is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Property Id="WINDOWSBUILD">
+      <RegistrySearch Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion" Name="CurrentBuildNumber" Type="raw" />
+    </Property>
+    <Launch Condition="Installed OR WINDOWSBUILD &gt;= 22621" Message="Stellwerk needs Windows 11, version 22H2 or newer." />
+    <Property Id="PROCESSOR">
+      <RegistrySearch Root="HKLM" Key="SYSTEM\CurrentControlSet\Control\Session Manager\Environment" Name="PROCESSOR_ARCHITECTURE"
+                      Type="raw" />
+    </Property>
+    <Launch Condition="Installed OR PROCESSOR = &quot;AMD64&quot;" Message="Stellwerk only runs on PCs with an Intel or AMD processor." />
+
+    <!-- PresentationFramework.dll is part of the Desktop Runtime and carries its version. -->
+    <Property Id="DOTNET">
+      <DirectorySearch Id="Runtimes" Path="[ProgramFiles64Folder]dotnet\shared\Microsoft.WindowsDesktop.App" Depth="1">
+        <FileSearch Name="PresentationFramework.dll" MinVersion="11.0.0.0" MaxVersion="11.65535.65535.65535" />
+      </DirectorySearch>
+    </Property>
+    <!-- With all its windows, the installer offers to get it (DotNet.wxs). -->
+    <Launch Condition="Installed OR DOTNET OR UILevel = 5"
+            Message="Stellwerk needs the .NET 11 Desktop Runtime: winget install --exact --id Microsoft.DotNet.DesktopRuntime.11" />
+
+    <!-- Replaces every file, also those of the same version that Install.ps1 put there. -->
+    <Property Id="REINSTALLMODE" Value="amus" />
+    <!-- A normal entry in the Start menu, not one that checks the installation at every start. -->
+    <Property Id="DISABLEADVTSHORTCUTS" Value="1" />
+    <Icon Id="Stellwerk.ico" SourceFile="..\src\Stellwerk\stellwerk.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Stellwerk.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="$(Homepage)" />
+
+    <!-- Ids that are not all capitals cannot be set on the command line. What runs with administrator rights has to be in Program Files. -->
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="Root" Name="Stellwerk">
+        <Directory Id="App" Name="app" />
+      </Directory>
+    </StandardDirectory>
+    <ComponentGroup Id="Files" Directory="App">
+      <Files Include="!(bindpath.app)\**">
+        <Exclude Files="!(bindpath.app)\Stellwerk.exe" />
+      </Files>
+      <Component>
+        <File Id="Program" Source="!(bindpath.app)\Stellwerk.exe" KeyPath="yes">
+          <Shortcut Directory="ProgramMenuFolder" Name="Stellwerk" Description="Reversible tuning for Windows 11" Icon="Stellwerk.ico"
+                    Advertise="yes" />
+        </File>
+      </Component>
+    </ComponentGroup>
+
+    <!-- The task lets the Stop buttons work without an approval each time. Without it, Stellwerk asks.
+         If someone removed .NET, the app could only show a message that nobody sees, so it is not started then. -->
+    <CustomAction Id="AddTask" FileRef="Program" ExeCommand="--setup" Execute="deferred" Impersonate="no" Return="ignore" />
+    <CustomAction Id="RemoveTasks" FileRef="Program" ExeCommand="--remove" Execute="deferred" Impersonate="no" Return="ignore" />
+    <CustomAction Id="AskAboutChanges" FileRef="Program" ExeCommand="--ask-remove" Return="check" />
+    <InstallExecuteSequence>
+      <Custom Action="AskAboutChanges" Before="InstallValidate"
+              Condition="REMOVE = &quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND UILevel &gt; 2 AND DOTNET" />
+      <Custom Action="RemoveTasks" Before="RemoveFiles" Condition="REMOVE = &quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND DOTNET" />
+      <Custom Action="AddTask" After="InstallFiles" Condition="NOT REMOVE = &quot;ALL&quot; AND DOTNET" />
+    </InstallExecuteSequence>
+
+    <ui:WixUI Id="WixUI_Minimal" />
+    <UIRef Id="OfferDotNet" />
+    <WixVariable Id="WixUILicenseRtf" Value="licence.rtf" />
+    <WixVariable Id="WixUIDialogBmp" Value="welcome.jpg" />
+    <WixVariable Id="WixUIBannerBmp" Value="banner.jpg" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Open Stellwerk" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <CustomAction Id="OpenApp" FileRef="Program" ExeCommand="" Return="asyncNoWait" />
+    <UI>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="OpenApp"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+      <!-- Only happens when the answer to the question about changes in force was No. -->
+      <Error Id="1722" Message="Stellwerk was not removed." />
+    </UI>
+  </Package>
+</Wix>

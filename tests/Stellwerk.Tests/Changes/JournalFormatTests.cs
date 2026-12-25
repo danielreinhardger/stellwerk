@@ -264,8 +264,8 @@ public class JournalFormatTests : TemporaryFolder
 
     [Fact]
     public void Switches_for_the_installer_and_the_tasks_stay() =>
-        Assert.Equal(("--setup", "--stop-now", "--stop-idle", "--after-start"),
-            (StopRequest.SetupSwitch, StopRequest.Switch, AutoStop.Switch, AfterStart.Switch));
+        Assert.Equal(("--setup", "--stop-now", "--stop-idle", "--after-start", "--ask-remove", "--remove"),
+            (StopRequest.SetupSwitch, StopRequest.Switch, AutoStop.Switch, AfterStart.Switch, Removal.AskSwitch, Removal.Switch));
 
     /// <summary>Install.ps1 removes the tasks by name.</summary>
     [Theory]
@@ -276,16 +276,5 @@ public class JournalFormatTests : TemporaryFolder
     {
         Assert.Contains($"new(\"{task}\"", SourceTree.Read($"src/Stellwerk.Core/Running/{file}"));
         Assert.Contains($"'{task}'", SourceTree.Read("Install.ps1"));
-    }
-
-    /// <summary>Without the runtime the app only shows a message, and nobody sees it during the installation.</summary>
-    [Fact]
-    public void The_installer_asks_for_the_runtime_that_the_app_needs()
-    {
-        var version = Environment.Version.Major;
-        Assert.Contains($"<TargetFramework>net{version}.0-", SourceTree.Read("Directory.Build.props"));
-        Assert.Contains($@"Microsoft.WindowsDesktop.App\{version}.*", SourceTree.Read("Install.ps1"));
-        Assert.Contains($"Microsoft.DotNet.DesktopRuntime.{version}", SourceTree.Read("Install.ps1"));
-        Assert.Contains($"Microsoft.DotNet.DesktopRuntime.{version}", SourceTree.Read("README.md"));
     }
 }

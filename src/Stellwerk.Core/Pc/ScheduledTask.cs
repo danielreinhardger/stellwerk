@@ -31,7 +31,12 @@ public sealed class ScheduledTask(
 
     public void Delete()
     {
-        try { Folder().DeleteTask(name, 0); }
+        try
+        {
+            var folder = Folder();
+            folder.GetTask(name).Stop(0);       // a run that is still going would keep the files of the app in use
+            folder.DeleteTask(name, 0);
+        }
         catch (FileNotFoundException) { /* there is none */ }
     }
 
@@ -40,7 +45,7 @@ public sealed class ScheduledTask(
         // Nobody but an administrator may decide what runs as SYSTEM or by itself, so the program must sit where only they can replace it.
         var safe = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles) + Path.DirectorySeparatorChar;
         if (!Path.GetFullPath(program).StartsWith(safe, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("This only works with the installed app. Run Install.ps1 first.");
+            throw new InvalidOperationException("This only works with the installed app. Install Stellwerk first.");
         var logon = userId is null ? ServiceAccount : WhileSignedIn;
         Folder().RegisterTask(name, Xml(program), CreateOrUpdate, userId ?? "SYSTEM", null, logon, Rights);
     }

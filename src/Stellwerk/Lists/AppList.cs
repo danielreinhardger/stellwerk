@@ -44,7 +44,7 @@ public sealed class AppList(AppDetails details, bool isManaged = false) : ListSo
     {
         var known = DesktopPrograms.Read();
         var found = new List<Installed>();
-        foreach (var row in Winget.Installed().Where(r => !DesktopPrograms.IsRuntime(r.Name, r.Id)))
+        foreach (var row in Winget.Installed().Where(r => !DesktopPrograms.HasToStay(r.Name, r.Id)))
             if (known.Match(row.Name) is { } program) found.Add(new(program, row));
         return [.. found.DistinctBy(p => p.Winget.Id)];
     }

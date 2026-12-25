@@ -51,8 +51,11 @@ public sealed partial class DesktopPrograms(IReadOnlyList<DesktopProgram> all)
             .OrderByDescending(p => p.Icon is not null).FirstOrDefault();
     }
 
-    /// <summary>Shared parts that other programs need. Removing them breaks things without freeing anything worth having.</summary>
-    public static bool IsRuntime(string name, string id) => Runtime().IsMatch(name) || Runtime().IsMatch(id);
+    /// <summary>
+    /// Shared parts that other programs need: removing them breaks things without freeing anything worth having. And Stellwerk itself,
+    /// which cannot remove its own running program. Windows Settings can, and asks about changes that are still in force.
+    /// </summary>
+    public static bool HasToStay(string name, string id) => name == "Stellwerk" || Runtime().IsMatch(name) || Runtime().IsMatch(id);
 
     const string Runtimes =
         @"Redistributable|Runtime|WebView2|VCRedist|\bVCLibs|\bDirectX\b|GameInput|UI\.Xaml|DesktopAppInstaller|(?<!\w)\.NET\b";

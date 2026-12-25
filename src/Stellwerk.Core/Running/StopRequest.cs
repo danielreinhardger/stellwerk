@@ -23,6 +23,7 @@ public static class StopRequest
 
     public static bool IsAvailable => Scheduled.IsEnabled;
     public static void Register(string program) => Scheduled.Register(program);
+    internal static void Unregister() => Scheduled.Delete();
     public static string TaskXml(string program) => Scheduled.Xml(program);
 
     /// <summary>Runs inside the task. The names come from an unprivileged program, so each is checked against the list.</summary>

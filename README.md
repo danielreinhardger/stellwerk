@@ -11,30 +11,17 @@ limits listed [below](#what-undo-can-and-cannot-do).
 
 ## Install
 
-You need Windows 11 on a PC with an Intel or AMD processor, [PowerShell 7](https://aka.ms/powershell) (the one that comes with Windows is
-older) and the [.NET 11 Desktop Runtime](https://dotnet.microsoft.com/download). winget can get both:
+Download **[Stellwerk.msi](https://github.com/danielreinhardger/stellwerk/releases/latest/download/Stellwerk.msi)** and open it. You need
+Windows 11, version 22H2 or newer, on a PC with an Intel or AMD processor. The file is less than 1 MB, because it does not bring .NET along:
+if the .NET 11 Desktop Runtime is missing, the setup offers to get it from Microsoft. A newer version replaces the old one.
 
-```powershell
-winget install --exact --id Microsoft.PowerShell
-winget install --exact --id Microsoft.DotNet.DesktopRuntime.11
-```
+Stellwerk is not signed, because a certificate costs money. So Windows says that it does not know the app. Choose **More info** and then
+**Run anyway**. On PCs where Smart App Control is on, it may be blocked.
 
-Then download the ZIP file of the [latest release](https://github.com/danielreinhardger/stellwerk/releases/latest), open PowerShell 7 in the
-folder with the download, and run this with the name of your file:
+To remove it, open **Settings > Apps > Installed apps**. Undo your changes first, because only Stellwerk can do that. It reminds you.
 
-```powershell
-Unblock-File .\Stellwerk-v0.1.zip
-Expand-Archive .\Stellwerk-v0.1.zip
-.\Stellwerk-v0.1\Install.ps1
-```
-
-The first line is needed because Windows does not run scripts from the internet that nobody signed. The installer asks for approval once,
-copies the app to `C:\Program Files\Stellwerk` and adds a Start menu entry. The app is not signed either, so Smart App Control may block it
-on PCs where that is on.
-
-`.\Install.ps1 -Uninstall` removes it again. Undo your changes first, because only Stellwerk can do that. The installer reminds you.
-
-**From the source:** with the [.NET 11 SDK](https://dotnet.microsoft.com/download) installed, the same script builds the app first.
+**From the source:** with [PowerShell 7](https://aka.ms/powershell) and the [.NET 11 SDK](https://dotnet.microsoft.com/download) installed,
+this builds and installs it without the .msi file. `Install.ps1 -Uninstall` removes it again.
 
 ```powershell
 git clone https://github.com/danielreinhardger/stellwerk

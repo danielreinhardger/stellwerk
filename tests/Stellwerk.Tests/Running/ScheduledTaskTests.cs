@@ -51,7 +51,7 @@ public class ScheduledTaskTests
         var item = AutoStopOperation.Plan(on: true);
         new StepRunner(Operations.All).Run(item, Direction.Apply, NoObserver.Instance);
         Assert.Equal(ItemStatus.Failed, item.Status);
-        Assert.Equal("This only works with the installed app. Run Install.ps1 first.", item.Message);
+        Assert.Equal("This only works with the installed app. Install Stellwerk first.", item.Message);
         Assert.Equal(wasOn, AutoStop.IsOn);
     }
 }

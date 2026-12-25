@@ -1,3 +1,4 @@
+using System.Windows;
 using Stellwerk.Core;
 using Stellwerk.Core.Changes;
 using Stellwerk.Core.Common;
@@ -42,6 +43,11 @@ public static class Program
             case [StopRequest.SetupSwitch]:
                 StopRequest.Register(Environment.ProcessPath!);
                 return Finished;
+            case [Removal.AskSwitch]:
+                return MayRemove() ? Finished : Failed;
+            case [Removal.Switch]:
+                Removal.Run();
+                return Finished;
             case [AfterStart.Switch]:
                 AfterStart.RunAsync(DataFolder.Default).GetAwaiter().GetResult();
                 return Finished;
@@ -52,4 +58,10 @@ public static class Program
                 return Failed;
         }
     }
+
+    /// <summary>The installer has no window of ours to ask in, so this one stands alone, in front of the others.</summary>
+    static bool MayRemove() =>
+        Removal.Question(Removal.RecordsOfEveryone()) is not { } question
+        || MessageBox.Show(question, "Stellwerk", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No,
+            MessageBoxOptions.DefaultDesktopOnly) == MessageBoxResult.Yes;
 }

@@ -2,34 +2,21 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using Windows.ApplicationModel;
-using Windows.Management.Deployment;
+using Stellwerk.Core.Apps;
 
 namespace Stellwerk.Common;
 
 /// <summary>Reads the logo of an app from the Store.</summary>
 static class StoreLogo
 {
-    const int BytesPerPixel = 4, Opacity = 3;
+    const int Size = 64, BytesPerPixel = 4, Opacity = 3;
     /// <summary>Anything fainter counts as empty.</summary>
     const byte FaintestOpacity = 16;
 
     public static ImageSource? Read(string family)
     {
-        var package = new PackageManager().FindPackagesForUser("", family).FirstOrDefault(p => !p.IsResourcePackage);
-        return package is null ? null : CutEmptyBorder(Load(package));
-    }
-
-    static BitmapFrame Load(Package package)
-    {
-        var size = new Windows.Foundation.Size(64, 64);
-        var logo = package.GetAppListEntries().FirstOrDefault()?.DisplayInfo.GetLogo(size)
-            ?? package.GetLogoAsRandomAccessStreamReference(size);
-        using var source = logo.OpenReadAsync().AsTask().GetAwaiter().GetResult().AsStreamForRead();
-        var copy = new MemoryStream();
-        source.CopyTo(copy);
-        copy.Position = 0;
-        return BitmapFrame.Create(copy, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+        if (StoreApps.Logo(family, Size) is not { } file) return null;
+        return CutEmptyBorder(BitmapFrame.Create(new MemoryStream(file), BitmapCreateOptions.None, BitmapCacheOption.OnLoad));
     }
 
     /// <summary>Store logos often sit small in a large empty tile. Without the empty border all icons have the same size.</summary>

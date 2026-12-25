@@ -11,20 +11,14 @@ Stellwerk itself is under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE), wh
 
 ## Added by the build
 
-These are not in the source. The build gets them from NuGet and puts them unchanged next to `Stellwerk.exe`, so they are also in the
-download of a release.
-
 | File | By | Licence |
 |---|---|---|
-| `System.ServiceProcess.ServiceController.dll` | Microsoft, .NET | MIT, [full text](licenses/dotnet.txt) |
-| `WinRT.Runtime.dll` ([C#/WinRT](https://github.com/microsoft/CsWinRT)) | Microsoft | MIT, [full text](licenses/CsWinRT.txt) |
-| `Microsoft.Windows.SDK.NET.dll` | Microsoft | [Windows SDK licence terms](https://aka.ms/WinSDKLicenseURL) |
+| `System.ServiceProcess.ServiceController.dll`, next to `Stellwerk.exe` | Microsoft, .NET Foundation and contributors | MIT, [full text](licenses/dotnet.txt) |
+| The windows of the installer, in `Stellwerk.msi`: [WiX Toolset](https://github.com/wixtoolset/wix/tree/v5.0.2) 5.0.2 | .NET Foundation and contributors | [Microsoft Reciprocal License](https://github.com/wixtoolset/wix/blob/v5.0.2/LICENSE.TXT) |
 
-Microsoft's [list of files that may be passed on](https://learn.microsoft.com/legal/windows-sdk/redist) names the last one. Whoever uses it or
-passes it on accepts Microsoft's terms for it.
-
-The .NET Desktop Runtime has to be installed separately. The tests also use [xUnit](https://github.com/xunit/xunit) (Apache 2.0) and
-[Microsoft.NET.Test.Sdk](https://github.com/microsoft/vstest) (MIT). Neither becomes part of the program.
+The .NET Desktop Runtime is not contained. The setup gets it from Microsoft when it is missing. The tests also use
+[xUnit](https://github.com/xunit/xunit) (Apache 2.0) and [Microsoft.NET.Test.Sdk](https://github.com/microsoft/vstest) (MIT). Neither becomes
+part of the program.
 
 ## Started as separate programs
 

@@ -13,6 +13,9 @@ public sealed record DataFolder(string Root)
     public string AfterStartChoice => Path.Combine(Root, "after-start.json");
     public string AfterStartReport => Path.Combine(Root, "after-start-last.json");
 
+    /// <param name="home">The profile folder of a user.</param>
+    public static DataFolder Of(string home) => new(Path.Combine(home, "AppData", "Local", "Stellwerk"));
+
     /// <summary>STELLWERK_DATA replaces the usual place, for tests.</summary>
     public static DataFolder Default => new(Environment.GetEnvironmentVariable("STELLWERK_DATA") is { Length: > 0 } other
         ? other

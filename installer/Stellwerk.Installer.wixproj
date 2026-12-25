@@ -1,0 +1,21 @@
+<!-- Builds Stellwerk.msi: dotnet build installer -c Release -->
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <PropertyGroup>
+    <OutputName>Stellwerk</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <AppFolder>$(MSBuildProjectDirectory)\obj\app</AppFolder>
+    <DefineConstants>Version=$(Version);Publisher=$(Authors);Homepage=$(RepositoryUrl)</DefineConstants>
+    <!-- They warn about REINSTALLMODE and about replacing the same version. Both are on purpose. -->
+    <SuppressIces>ICE40;ICE61</SuppressIces>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" />
+    <BindPath Include="$(AppFolder)" BindName="app" />
+  </ItemGroup>
+  <Target Name="PublishApp" BeforeTargets="BeforeBuild">
+    <RemoveDir Directories="$(AppFolder)" />
+    <!-- Otherwise a new version number alone would change nothing. -->
+    <Delete Files="$(MSBuildProjectDirectory)\$(IntermediateOutputPath)$(OutputName).msi" />
+    <Exec Command="dotnet publish ../src/Stellwerk -c Release -r win-x64 --self-contained false -p:DebugType=none -o &quot;$(AppFolder)&quot; -v q" />
+  </Target>
+</Project>
