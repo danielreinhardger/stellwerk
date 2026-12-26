@@ -62,7 +62,7 @@ public sealed class ServiceUsers(IEnumerable<IdleRule> rules)
         public ProcessEntry? UserOf(WatchedService service)
         {
             var (programs, modules) = (service.Rule.Processes ?? [], service.Rule.Modules ?? []);
-            return Others(service).FirstOrDefault(p => programs.Contains(p.Program, StringComparer.OrdinalIgnoreCase))
+            return Others(service).FirstOrDefault(p => programs.Any(p.Is))
                 ?? (modules.Length == 0 ? null : Others(service).FirstOrDefault(p => Of(p) is { } its && modules.Any(its.Contains)));
         }
 
@@ -81,7 +81,7 @@ public sealed class ServiceUsers(IEnumerable<IdleRule> rules)
             _modules.TryGetValue(process.Pid, out var known) ? known : _modules[process.Pid] = modulesOf(process);
 
         /// <summary>Each machine has a worker. The service starts it itself, so it would not count as a user otherwise.</summary>
-        bool IsVirtualMachineRunning() => table.All.Any(p => p.Program.Equals("vmwp", StringComparison.OrdinalIgnoreCase));
+        bool IsVirtualMachineRunning() => table.All.Any(p => p.Is("vmwp"));
 
         static bool IsVpnConnected() => NetworkInterface.GetAllNetworkInterfaces()
             .Any(n => n.NetworkInterfaceType == NetworkInterfaceType.Ppp && n.OperationalStatus == OperationalStatus.Up);

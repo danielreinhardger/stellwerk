@@ -79,7 +79,7 @@ public sealed class BackgroundPrograms(IProgramFacts facts, ActivityMonitor acti
         var rule = found.Rule;
         var user = rule?.UsedWith is { } companions
             ? table.All.Where(p => p.Session == processes[0].Session)
-                .FirstOrDefault(p => companions.Contains(p.Program, StringComparer.OrdinalIgnoreCase))
+                .FirstOrDefault(p => companions.Any(p.Is))
             : null;
         return new()
         {

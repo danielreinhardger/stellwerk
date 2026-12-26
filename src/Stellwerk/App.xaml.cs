@@ -21,11 +21,12 @@ public partial class App : Application
 {
     readonly WindowThread _thread;
     readonly MessageBar _messages = new();
+    readonly ActivityLog _log;
     MainWindow? _window;
 
     public App(WindowThread thread)
     {
-        _thread = thread;
+        (_thread, _log) = (thread, new(thread));
         thread.Failed += Tell;
         UnhandledException += (_, failure) =>
         {
@@ -42,9 +43,9 @@ public partial class App : Application
     {
         if (HasContrastColours) ContrastColours.Use(Resources);
         Observable.Window = _thread;
-        var (log, dialog, navigation) = (new ActivityLog(_thread), new Dialog(), new Navigation());
-        navigation.Items = CreatePages(_thread, log, _messages, dialog, navigation);
-        var shell = new ShellModel(navigation, _messages, dialog, log);
+        var (dialog, navigation) = (new Dialog(), new Navigation());
+        navigation.Items = CreatePages(_thread, _log, _messages, dialog, navigation);
+        var shell = new ShellModel(navigation, _messages, dialog, _log);
         var window = new MainWindow(shell);
         navigation.Go(PageId.Home);
         window.Activate();
@@ -60,6 +61,8 @@ public partial class App : Application
     {
         if (_window is not null)
         {
+            // Errors of WinUI often only say "Unspecified error". Where it was is a number, which the .pdb file of the same build explains.
+            _log.Write($"ERROR 0x{failure.HResult:X8}: {failure.Message} {failure.StackTrace}");
             _messages.Show(new("Something went wrong", failure.Message, Tone.Bad));
             return;
         }
@@ -73,6 +76,8 @@ public partial class App : Application
         var journal = new Journal(data.Journal);
         var usage = new UsageLog(data.UsageNotes);
         var isManaged = ManagedPc.IsManaged;
+        var watch = new PcWatch(usage, isManaged);
+        watch.Begin();
         var engine = new Engine(journal, Operations.All, new UacElevator(data.Plans));
         var worker = new Worker(engine, dialog, messages, log, ui);
         var windowsUpdate = new SharedWindowsUpdate();
@@ -87,7 +92,7 @@ public partial class App : Application
                 var running = new RunningList(stopper.StopAsync, new RunningDetails(services, usage).Of, messages, dialog);
                 var hints = new HintList(journal, windowsUpdate, dialog, navigator);
                 var afterStart = new AfterStartSwitch(worker, new StartNotes(data));
-                var model = new HomeModel(new PcWatch(usage, isManaged), running, afterStart, new AutoStopSwitch(worker), hints, navigator);
+                var model = new HomeModel(watch, running, afterStart, new AutoStopSwitch(worker), hints, navigator);
                 return new(model, () => new HomePage(model));
             }),
             new(PageId.Services, "Services", Glyphs.Services, () => List(new ServiceList(journal, services, isManaged))),

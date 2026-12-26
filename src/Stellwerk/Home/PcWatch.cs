@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Stellwerk.Core.Pc;
 using Stellwerk.Core.Running;
 
@@ -26,12 +27,25 @@ public sealed class PcWatch(UsageLog usage, bool isManaged = false) : IPcWatch
 
     readonly RunningScanner _scanner = new(usage, isManaged);
     CpuMeter? _cpu;
+    Task? _firstLook;
     bool _canSleepDeeply = true;
     DateTime _lastDeepLook;
 
+    /// <summary>
+    /// Takes the first look, in the background. Everything Home shows is the difference between two looks, so the sooner this begins, the
+    /// sooner there is something to see. The program calls it before it makes the window, which takes a while itself.
+    /// </summary>
+    public void Begin() => _firstLook ??= Task.Run(LookFirstAsync);
+
     public async Task<PcLook> LookAsync()
     {
-        if (_cpu is null) await PrepareAsync();
+        Begin();
+        try { await _firstLook!; }
+        catch (Exception)
+        {
+            _firstLook = null;      // the next look tries again
+            throw;
+        }
         var isDeep = DateTime.UtcNow - _lastDeepLook > BetweenDeepLooks;
         if (isDeep) _lastDeepLook = DateTime.UtcNow;
         return await Task.Run(() => Look(isDeep));
@@ -41,16 +55,18 @@ public sealed class PcWatch(UsageLog usage, bool isManaged = false) : IPcWatch
 
     public void SaveNotes() => usage.Save(now: true);
 
-    /// <summary>Without a first look to compare with, everything would seem idle and the CPU fully loaded.</summary>
-    async Task PrepareAsync()
+    /// <summary>
+    /// Without something to compare with, everything would seem idle and the CPU fully loaded. It is a deep look, because that takes
+    /// longest the first time, and nobody can do anything with the result before the pause is over.
+    /// </summary>
+    async Task LookFirstAsync()
     {
-        await Task.Run(() =>
-        {
-            _scanner.Look(deep: false);
-            _canSleepDeeply = CpuMeter.SleepStates() is not 1;
-            _cpu = new();
-        });
-        await Task.Delay(PauseForActivity);
+        var sinceThen = Stopwatch.StartNew();
+        _scanner.Look(deep: true);
+        _canSleepDeeply = CpuMeter.SleepStates() is not 1;
+        _cpu = new();
+        var rest = PauseForActivity - sinceThen.Elapsed;
+        if (rest > TimeSpan.Zero) await Task.Delay(rest);
     }
 
     PcLook Look(bool deep) => new(_scanner.Look(deep), _cpu!.Read(), _canSleepDeeply);

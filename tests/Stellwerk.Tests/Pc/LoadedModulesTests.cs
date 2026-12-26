@@ -17,6 +17,7 @@ public class LoadedModulesTests
         var modules = new LoadedModules([Network.ToLowerInvariant(), Unrelated]);
         Assert.True(StartedProgram.Soon(() => modules.Of(ping.Entry)?.Count > 0));
         Assert.Equal([Network], modules.Of(ping.Entry)!, StringComparer.OrdinalIgnoreCase);
+        Assert.Same(modules.Of(ping.Entry), modules.Of(ping.Entry));        // nothing new, so nothing is made anew
         ping.Process.Refresh();
         Assert.Contains(ping.Process.Modules.Cast<ProcessModule>(),
             m => m.FileName.Contains(loadedFrom, StringComparison.OrdinalIgnoreCase));
