@@ -43,6 +43,14 @@ public class ScheduledTaskTests
         Assert.False(AfterStart.IsOnFor(me));
     }
 
+    /// <summary>Whoever may see a task can read this, and the text is taken apart without a library for XML.</summary>
+    [Theory]
+    [InlineData("<Triggers><LogonTrigger><UserId>S-1</UserId></LogonTrigger></Triggers><Principals><Principal id=\"A\"/></Principals>")]
+    [InlineData("<Principals>\r\n<Principal id=\"A\"><GroupId>S-1</GroupId></Principal></Principals><Data><UserId>S-2</UserId></Data>")]
+    [InlineData("<Description>&lt;Principals&gt;</Description>")]
+    [InlineData("")]
+    public void A_task_without_a_user_has_no_owner(string xml) => Assert.Null(ScheduledTask.OwnerIn(xml));
+
     /// <summary>Another user could add a task of that name, and Stellwerk would believe that this user has it on.</summary>
     [Theory]
     [InlineData("O:BA", true)]

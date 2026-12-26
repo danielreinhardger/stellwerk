@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Security;
-using System.Xml.Linq;
+using System.Text.RegularExpressions;
 
 namespace Stellwerk.Core.Pc;
 
@@ -9,7 +9,7 @@ namespace Stellwerk.Core.Pc;
 /// <param name="whenBusy">What happens if it is started while it still runs: Queue or IgnoreNew.</param>
 /// <param name="minutes">When Windows ends it if it has not finished.</param>
 /// <param name="userId">Runs with the normal rights of this user, while they are signed in. Null = as SYSTEM.</param>
-public sealed class ScheduledTask(
+public sealed partial class ScheduledTask(
     string name, string arguments, string description, string trigger, string whenBusy, int minutes = 4, string? userId = null)
 {
     const int CreateOrUpdate = 6, WhileSignedIn = 3, ServiceAccount = 5, OwnerInformation = 1;
@@ -47,9 +47,14 @@ public sealed class ScheduledTask(
     /// <summary>The id of the user it runs for. Null when there is no such task, or this user may not know about it.</summary>
     public string? Owner => IsEnabled ? OwnerIn(Folder().GetTask(name).GetXml()) : null;
 
-    internal static string? OwnerIn(string xml) =>
-        XDocument.Parse(xml).Descendants().FirstOrDefault(e => e.Name.LocalName == "Principal")
-            ?.Elements().FirstOrDefault(e => e.Name.LocalName == "UserId")?.Value;
+    /// <summary>
+    /// Read from the text, because the object of the task has the name of the user there, and names can change. Windows writes the text
+    /// itself, so it always looks like this. A library for XML would make the program 1.5 MB larger.
+    /// </summary>
+    internal static string? OwnerIn(string xml) => Principal().Match(xml) is { Success: true } found ? found.Groups[1].Value : null;
+
+    [GeneratedRegex(@"<Principals>\s*<Principal\b[^>]*>(?:(?!</Principal>).)*?<UserId>([^<]*)</UserId>", RegexOptions.Singleline)]
+    private static partial Regex Principal();
 
     public void Run(string argument)
     {
@@ -85,7 +90,7 @@ public sealed class ScheduledTask(
         <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
           <RegistrationInfo><Author>Stellwerk</Author><Description>{SecurityElement.Escape(description)}</Description></RegistrationInfo>
           <Triggers>{trigger}</Triggers>
-          <Principals><Principal id="A">{Principal}</Principal></Principals>
+          <Principals><Principal id="A">{Who}</Principal></Principals>
           <Settings>
             <MultipleInstancesPolicy>{whenBusy}</MultipleInstancesPolicy>
             <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
@@ -100,7 +105,7 @@ public sealed class ScheduledTask(
         </Task>
         """;
 
-    string Principal => userId is null
+    string Who => userId is null
         ? "<UserId>S-1-5-18</UserId><RunLevel>HighestAvailable</RunLevel>"
         : $"<UserId>{SecurityElement.Escape(userId)}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel>";
 

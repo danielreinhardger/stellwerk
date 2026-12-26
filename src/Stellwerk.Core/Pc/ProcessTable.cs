@@ -11,6 +11,10 @@ public sealed record ProcessEntry(
     /// <summary>The name without ".exe".</summary>
     public string Program => Path.GetFileNameWithoutExtension(Name);
 
+    /// <summary>Whether this is its name without ".exe". Asked thousands of times per look, so it makes no text of its own.</summary>
+    public bool Is(string program) =>
+        Path.GetFileNameWithoutExtension(Name.AsSpan()).Equals(program, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>True when both are the same process, maybe at different moments.</summary>
     public bool Is(ProcessEntry other) => Pid == other.Pid && Created == other.Created;
 }

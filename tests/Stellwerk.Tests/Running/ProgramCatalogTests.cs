@@ -31,7 +31,10 @@ public class ProgramCatalogTests
     [Theory]
     [InlineData(@"python C:\tools\some-mcp\server.py", true)]
     [InlineData("node mcp_server.js", true)]
+    [InlineData("node MCP", true)]
     [InlineData(@"python C:\Users\McPherson\backup.py", false)]
+    [InlineData(@"python C:\Users\McPherson\mcp\server.py", true)]
+    [InlineData("python xmcp", false)]
     [InlineData(null, false)]
     public void Looks_for_whole_words_in_a_command_line(string? commandLine, bool fits) =>
         Assert.Equal(fits, new ProgramRule("python", "Tool server", "", "", CommandLine: "mcp").Fits(commandLine));

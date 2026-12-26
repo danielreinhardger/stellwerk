@@ -1,4 +1,3 @@
-using System.Net.Http;
 using System.Text;
 using Stellwerk.Core.Common;
 using Stellwerk.Core.Privacy;
@@ -20,16 +19,17 @@ public class GitHubReleaseTests : TemporaryFolder
     }
 
     [Fact]
-    public async Task A_checked_file_is_not_downloaded_again()
+    public void A_checked_file_is_not_downloaded_again()
     {
         var file = Write("x.zip", "content");
-        Assert.Equal(file, await Release.DownloadAsync(Folder));
+        Assert.Equal(file, Release.Download(Folder));
     }
 
     [Fact]
-    public async Task A_planted_file_is_never_taken_from_the_cache()
+    public void A_planted_file_is_never_taken_from_the_cache()
     {
         Write("x.zip", "planted");
-        await Assert.ThrowsAsync<HttpRequestException>(() => Release.DownloadAsync(Folder));
+        var problem = Assert.Throws<InvalidOperationException>(() => Release.Download(Folder));
+        Assert.StartsWith("github.com ", problem.Message);
     }
 }

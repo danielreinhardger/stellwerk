@@ -1,5 +1,5 @@
-using System.Net.Http.Headers;
 using Stellwerk.Core.Common;
+using Stellwerk.Core.Pc;
 
 namespace Stellwerk.Core.Privacy;
 
@@ -9,30 +9,22 @@ namespace Stellwerk.Core.Privacy;
 /// </summary>
 public sealed record GitHubRelease(string Repository, string Tag, string File, string Sha256)
 {
-    const long LargestFile = 100 << 20;
-    static readonly HttpClient Http = CreateClient();
+    const int LargestFile = 100 << 20;
 
-    string Address => $"https://github.com/{Repository}/releases/download/{Tag}/{File}";
-
-    static HttpClient CreateClient()
-    {
-        var client = new HttpClient { Timeout = TimeSpan.FromMinutes(10), MaxResponseContentBufferSize = LargestFile };
-        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Stellwerk", "1.0"));
-        return client;
-    }
+    Uri Address => new($"https://github.com/{Repository}/releases/download/{Tag}/{File}");
 
     public bool Matches(byte[] content) => Checksum.Of(content) == Sha256;
 
-    /// <summary>Returns the path of the checked file. Downloads it only when it is not in the cache yet.</summary>
-    public async Task<string> DownloadAsync(string cache)
+    /// <summary>Returns the path of the checked file. Call it in the background, because it downloads what is not in the cache.</summary>
+    public string Download(string cache)
     {
         Directory.CreateDirectory(cache);
         var target = Path.Combine(cache, File);
         if (System.IO.File.Exists(target) && Checksum.OfFile(target) == Sha256) return target;
 
-        var content = await Http.GetByteArrayAsync(Address);
+        var content = WebFile.Get(Address, LargestFile);
         if (!Matches(content)) throw new InvalidOperationException($"{File} is not the file that Stellwerk knows, so it was not saved.");
-        await System.IO.File.WriteAllBytesAsync(target, content);
+        System.IO.File.WriteAllBytes(target, content);
         return target;
     }
 }

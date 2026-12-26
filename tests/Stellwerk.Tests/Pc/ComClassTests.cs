@@ -34,6 +34,7 @@ public class ComClassTests
         Assert.Equal((int)expected.State, task.GetState());
         Assert.Equal((bool)expected.Enabled, task.GetEnabled());
         Assert.Equal((string)expected.Xml, task.GetXml());
+        Assert.Equal("S-1-5-18", ScheduledTask.OwnerIn(task.GetXml()));
         Assert.Equal((string)expected.GetSecurityDescriptor(owner), task.GetSecurityDescriptor(owner));
         Assert.Throws<FileNotFoundException>(() => ours.GetFolder(@"\").GetTask("Nothing of that name"));
     }

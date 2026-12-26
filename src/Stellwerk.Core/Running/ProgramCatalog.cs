@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Stellwerk.Core.Common;
 using Stellwerk.Core.Pc;
 
@@ -18,13 +17,19 @@ public sealed record ProgramRule(string Process, string Name, string What, strin
     string? CommandLine = null, string? Glyph = null, string[]? UsedWith = null, string? Picture = null, bool App = false,
     bool Standalone = false, bool Ask = false)
 {
-    public bool IsFor(ProcessEntry process) => process.Program.Equals(Process, StringComparison.OrdinalIgnoreCase);
+    public bool IsFor(ProcessEntry process) => process.Is(Process);
 
     /// <summary>"mcp" is a word in "some-mcp_server.py", but not in a path of someone called McPherson.</summary>
-    public bool Fits(string? commandLine) => CommandLine is null
-        || commandLine is not null && Regex.IsMatch(commandLine, $"(?<![a-z]){Regex.Escape(CommandLine)}(?![a-z])", AnySpelling);
+    public bool Fits(string? commandLine)
+    {
+        if (CommandLine is null) return true;
+        if (commandLine is null) return false;
+        for (var at = 0; (at = commandLine.IndexOf(CommandLine, at, StringComparison.OrdinalIgnoreCase)) >= 0; at++)
+            if (!IsLetter(at - 1) && !IsLetter(at + CommandLine.Length)) return true;
+        return false;
 
-    const RegexOptions AnySpelling = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+        bool IsLetter(int at) => at >= 0 && at < commandLine.Length && char.IsAsciiLetter(commandLine[at]);
+    }
 }
 
 public static class ProgramCatalog

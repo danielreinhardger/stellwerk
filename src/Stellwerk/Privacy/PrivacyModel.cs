@@ -14,7 +14,7 @@ public sealed partial class PrivacyModel : Observable, IPage
     string _protection = "Not checked yet. The check reads about 700 settings and changes none. Windows asks for approval.";
 
     public PrivacyModel(string cacheFolder, Worker worker, ActivityLog log, bool isManaged = false)
-        : this(() => Task.Run(() => Noid.Release.DownloadAsync(cacheFolder)), Noid.OtherCopies(), worker, log) => IsManaged = isManaged;
+        : this(() => Task.Run(() => Noid.Release.Download(cacheFolder)), Noid.OtherCopies(), worker, log) => IsManaged = isManaged;
 
     /// <param name="download">Gets the release and returns where the checked file is.</param>
     internal PrivacyModel(Func<Task<string>> download, IReadOnlyList<NoidCopy> otherCopies, Worker worker, ActivityLog log)
