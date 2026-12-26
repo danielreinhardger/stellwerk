@@ -61,7 +61,8 @@
     <WixVariable Id="WixUIBannerBmp" Value="banner.jpg" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Open Stellwerk" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
-    <CustomAction Id="OpenApp" FileRef="Program" ExeCommand="" Return="asyncNoWait" />
+    <!-- By its path. With a FileRef as above, Windows Installer did not start it from the last page (return value 1631 in the log). -->
+    <CustomAction Id="OpenApp" Directory="App" ExeCommand="&quot;[App]Stellwerk.exe&quot;" Return="asyncNoWait" />
     <UI>
       <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="OpenApp"
                Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />

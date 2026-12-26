@@ -14,9 +14,12 @@ public partial class InstallerTests
     public void Windows_recognises_every_version_as_the_same_program() =>
         Assert.Contains("UpgradeCode=\"710093A1-962E-46F1-A60E-2A051B290D85\"", Package);
 
+    /// <summary>The last page can only start the program by its path.</summary>
+    const string OpenWithoutSwitch = "&quot;[App]Stellwerk.exe&quot;";
+
     [Fact]
     public void The_installer_starts_the_app_with_switches_it_knows() =>
-        Assert.Equal([StopRequest.SetupSwitch, Removal.Switch, Removal.AskSwitch, ""],
+        Assert.Equal([StopRequest.SetupSwitch, Removal.Switch, Removal.AskSwitch, OpenWithoutSwitch],
             ExeCommand().Matches(Package).Select(m => m.Groups[1].Value));
 
     /// <summary>The offer names a version, and winget has one package for each major version of the runtime.</summary>
