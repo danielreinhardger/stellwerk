@@ -61,7 +61,8 @@ Assert 'without the Windows App Runtime there is a message and no window' `
     (-not $run.HasExited -and $run.MainWindowTitle -eq 'Stellwerk' -and $run.Modules.ModuleName -notcontains 'Microsoft.UI.Xaml.dll')
 $run.Kill()
 # The build has it in the version that the app needs.
-$runtime = Get-ChildItem "$env:USERPROFILE\.nuget\packages\microsoft.windowsappsdk.runtime\*\tools\MSIX\win10-x64" -Filter *.msix
+$runtime = Get-ChildItem "$env:USERPROFILE\.nuget\packages\microsoft.windowsappsdk.runtime\*\tools\MSIX\win10-x64\*.msix"
+Assert 'the build has the Windows App Runtime' $runtime
 foreach ($part in $runtime | Sort-Object Length -Descending) { powershell.exe -NoProfile -Command "Add-AppxPackage '$($part.FullName)'" }
 
 $pictures = "$env:RUNNER_TEMP\pictures"
