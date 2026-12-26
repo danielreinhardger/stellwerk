@@ -37,6 +37,18 @@ public class ServiceCatalogTests
         });
     }
 
+    /// <summary>Any user may have these stopped without an approval, and must not cut others off from the network with that.</summary>
+    [Theory]
+    [InlineData("hns")]
+    [InlineData("nvagent")]
+    [InlineData("SharedAccess")]
+    public void Network_services_count_as_used_while_others_go_online_through_them(string service)
+    {
+        var idle = Catalog.RuleFor(service)!.Idle!;
+        Assert.True(idle.Sharing && idle.VirtualMachine);
+        Assert.Contains("wsl", idle.Processes!);
+    }
+
     [Fact]
     public void Explains_every_service_that_can_be_stopped() => Assert.All(Catalog.OnDemand, rule =>
     {

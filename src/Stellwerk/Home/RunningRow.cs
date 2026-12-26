@@ -38,8 +38,11 @@ public sealed partial class RunningRow : Entry
     {
         Item = item;
         Detail = Describe(item);
-        Memory = Format.Bytes(item.Memory);
-        Usage = $"Memory: {Memory}\nThreads: {Format.Number(item.Threads)}\nHandles: {Format.Number(item.Handles)}";
+        var isAlone = item.SharedWith == 0;
+        Memory = isAlone ? Format.Bytes(item.Memory) : "";
+        Usage = isAlone
+            ? $"Memory: {Memory}\nThreads: {Format.Number(item.Threads)}\nHandles: {Format.Number(item.Handles)}"
+            : $"Process: shared with {Format.Count(item.SharedWith, "other service")}";
         CanStop = item.State is RunState.Idle or RunState.Unknown;
         RefreshDetails();
     }

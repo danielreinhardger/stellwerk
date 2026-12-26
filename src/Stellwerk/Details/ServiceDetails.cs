@@ -21,7 +21,7 @@ public sealed class ServiceDetails(Journal journal, UsageLog usage)
             { "Used right now", canBeJudged ? Describe.UsedNow(running) : null },
             { "Used before", canBeJudged ? Describe.UsedBefore(usage, RunningItem.IdOfService(service), running) : null },
             { "Running", Running(now) },
-            { "Activity", running is null ? null : Describe.Activity(running) },
+            { "Activity", running is null or { SharedWith: > 0 } ? null : Describe.Activity(running) },
             { "Starts", Starts(WindowsServices.StartTypeOf(service)) },
             { "Counts as used", rule?.Idle is { } idle ? CountsAsUsed(idle) : null },
             { "Without it, you lose", rule?.Lose },
@@ -38,9 +38,13 @@ public sealed class ServiceDetails(Journal journal, UsageLog usage)
         return description == now?.Display ? null : description;
     }
 
-    static string Running(RunningService? now) => now is not null && ProcessTable.Read().Find(now.Pid) is { } process
-        ? $"Since {Format.Since(process.Created)}. Process {process.Pid}."
-        : "No";
+    static string Running(RunningService? now)
+    {
+        if (now is null || ProcessTable.Read().Find(now.Pid) is not { } process) return "No";
+        var others = ServiceTable.Read().Count(s => s.Pid == now.Pid) - 1;
+        var shared = others > 0 ? $", shared with {Format.Count(others, "other service")}" : "";
+        return $"Since {Format.Since(process.Created)}. Process {process.Pid}{shared}.";
+    }
 
     internal static string Starts(string? startType) => startType switch
     {
@@ -57,6 +61,7 @@ public sealed class ServiceDetails(Journal journal, UsageLog usage)
         if (rule.Modules is { } modules) signs.Add($"while any program has loaded {AnyOf(modules)}");
         if (rule.Vpn) signs.Add("while a VPN is connected");
         if (rule.VirtualMachine) signs.Add("while a virtual machine runs");
+        if (rule.Sharing) signs.Add("while this PC shares its internet connection");
         var text = string.Join(", or ", signs);
         return text == "" ? "" : char.ToUpper(text[0]) + text[1..];
     }

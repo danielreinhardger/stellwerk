@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Stellwerk.Core.Pc;
 using Stellwerk.Core.Running;
 
 namespace Stellwerk.Tests.Running;
@@ -23,6 +24,15 @@ public class RunningScannerTests
             i => Assert.False(i.File!.StartsWith(windows, StringComparison.OrdinalIgnoreCase)));
         Assert.Equal(items.Count, items.Select(i => i.Id).Distinct().Count());
         Assert.Equal(items.OrderByDescending(i => i.Memory).Select(i => i.Memory), items.Select(i => i.Memory));
+    }
+
+    [Fact]
+    public void Says_how_many_services_share_a_process()
+    {
+        var items = LookTwice().Items.Where(i => i.IsService);
+        var running = ServiceTable.Read().ToLookup(s => s.Pid);
+        Assert.All(items.Where(i => running.Contains(i.Processes[0].Pid)),
+            i => Assert.InRange(i.SharedWith, 0, running[i.Processes[0].Pid].Count() + 2));       // some come and go meanwhile
     }
 
     [Fact]

@@ -36,6 +36,10 @@ public sealed record RunningItem
     /// <summary>Set for services only.</summary>
     public string? Service { get; init; }
     public bool IsService => Service is not null;
+    /// <summary>
+    /// How many other services run in the same process. It only ends when all of them stop, so what it takes does not count for this one.
+    /// </summary>
+    public int SharedWith { get; init; }
     /// <summary>Set for programs that are on Stellwerk's list.</summary>
     public ProgramRule? Rule { get; init; }
 
@@ -55,16 +59,17 @@ public sealed record RunningItem
     /// <summary>How often per second it runs for a moment. Each time can wake a sleeping CPU core.</summary>
     public double Wakes { get; init; }
 
-    public long Memory => Processes.Sum(p => p.Memory);
-    public int Threads => Processes.Sum(p => p.Threads);
-    public int Handles => Processes.Sum(p => p.Handles);
+    public long Memory => SharedWith > 0 ? 0 : Processes.Sum(p => p.Memory);
+    public int Threads => SharedWith > 0 ? 0 : Processes.Sum(p => p.Threads);
+    public int Handles => SharedWith > 0 ? 0 : Processes.Sum(p => p.Handles);
     public DateTime Since => Processes.Min(p => p.Created);
 
     /// <summary>Why it cannot be stopped, as a sentence. Null when it can.</summary>
     public string? Why => State switch
     {
         RunState.Fixed => "Refuses to stop. It ends at the next restart.",
-        RunState.InUse => By is null ? "Working right now" : $"Used by {By.Name}",
+        RunState.InUse when By is not null => $"Used by {By.Name}",
+        RunState.InUse => SharedWith > 0 ? "It or another service in the same process is working right now" : "Working right now",
         _ => null,
     };
 

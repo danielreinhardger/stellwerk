@@ -8,7 +8,9 @@ namespace Stellwerk.Core.Services;
 /// <param name="Modules">Any other process has loaded one of these client DLLs.</param>
 /// <param name="Vpn">A VPN is connected.</param>
 /// <param name="VirtualMachine">A virtual machine runs.</param>
-public sealed record IdleRule(string[]? Processes = null, string[]? Modules = null, bool Vpn = false, bool VirtualMachine = false);
+/// <param name="Sharing">This PC shares its internet connection, for example as a mobile hotspot.</param>
+public sealed record IdleRule(string[]? Processes = null, string[]? Modules = null, bool Vpn = false, bool VirtualMachine = false,
+    bool Sharing = false);
 
 /// <summary>What Stellwerk recommends for one service.</summary>
 /// <param name="Target">The recommended start type.</param>

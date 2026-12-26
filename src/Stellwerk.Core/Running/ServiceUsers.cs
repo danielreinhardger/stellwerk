@@ -1,4 +1,5 @@
 using System.Net.NetworkInformation;
+using Microsoft.Win32;
 using Stellwerk.Core.Pc;
 using Stellwerk.Core.Services;
 
@@ -57,6 +58,7 @@ public sealed class ServiceUsers(IEnumerable<IdleRule> rules)
         public string? Special(IdleRule rule) =>
             rule.Vpn && IsVpnConnected() ? "a connected VPN"
             : rule.VirtualMachine && IsVirtualMachineRunning() ? "a running virtual machine"
+            : rule.Sharing && IsConnectionShared() ? "a shared internet connection"
             : null;
 
         public ProcessEntry? UserOf(WatchedService service)
@@ -85,5 +87,17 @@ public sealed class ServiceUsers(IEnumerable<IdleRule> rules)
 
         static bool IsVpnConnected() => NetworkInterface.GetAllNetworkInterfaces()
             .Any(n => n.NetworkInterfaceType == NetworkInterfaceType.Ppp && n.OperationalStatus == OperationalStatus.Up);
+
+        /// <summary>
+        /// Whoever shares a connection has this address for the others, also as a mobile hotspot. An administrator can change it.
+        /// </summary>
+        static bool IsConnectionShared()
+        {
+            const string settings = @"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters";
+            return HasAddress(Registry.GetValue(settings, "ScopeAddress", null) as string ?? "192.168.137.1");
+        }
+
+        internal static bool HasAddress(string address) => NetworkInterface.GetAllNetworkInterfaces()
+            .Any(n => n.GetIPProperties().UnicastAddresses.Any(a => a.Address.ToString() == address));
     }
 }

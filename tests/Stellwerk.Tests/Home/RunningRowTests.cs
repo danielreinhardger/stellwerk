@@ -29,6 +29,15 @@ public class RunningRowTests
     }
 
     [Fact]
+    public void An_entry_that_shares_its_process_claims_no_memory()
+    {
+        var row = Row(Sample.Service("Network") with { SharedWith = 11 });
+        Assert.Equal("", row.Memory);
+        Assert.Equal("Process: shared with 11 other services", row.Usage);
+        Assert.True(row.CanStop);
+    }
+
+    [Fact]
     public void An_entry_in_use_says_by_whom_and_cannot_be_stopped()
     {
         var row = Row(Sample.Service("Scanner", RunState.InUse) with { By = new("Paint", null) });

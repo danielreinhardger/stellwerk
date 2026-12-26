@@ -43,6 +43,13 @@ public class ServiceUsersTests
         Assert.Null(With(host));
     }
 
+    [Fact]
+    public void A_shared_connection_is_recognised_by_the_address_of_this_PC()
+    {
+        Assert.True(ServiceUsers.Pass.HasAddress("127.0.0.1"));
+        Assert.False(ServiceUsers.Pass.HasAddress("192.0.2.1"));        // only for examples, so nobody has it
+    }
+
     /// <summary>Right before stopping a service, "cannot be seen" must not count as "does not use it".</summary>
     [Fact]
     public void A_program_that_hides_what_it_uses_counts_as_a_user()

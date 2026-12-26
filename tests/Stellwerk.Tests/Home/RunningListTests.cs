@@ -57,6 +57,20 @@ public class RunningListTests
             list.Summary);
     }
 
+    /// <summary>Its process goes on, so nothing gets free.</summary>
+    [Fact]
+    public async Task Stopping_a_service_that_shares_its_process_promises_no_memory()
+    {
+        var shared = Sample.Service("a") with { SharedWith = 3 };
+        var list = List(shared);
+        Assert.Equal("You can stop it now. It comes back.", list.Summary);
+        Assert.Equal($"You can stop them now and free {Format.Bytes(20 * Sample.Megabyte)}. Each one says when it comes back.",
+            List(shared, Sample.Service("b")).Summary);
+
+        await list.StopAllAsync();
+        Assert.Equal(new("Stopped a", "That frees hardly any memory, because other services run in the same process."), Told);
+    }
+
     [Fact]
     public void Several_idle_things_can_be_stopped_together()
     {

@@ -104,12 +104,13 @@ public sealed partial class RunningList(Func<IReadOnlyCollection<RunningItem>, T
         }
         else
         {
-            var memory = Format.Bytes(Idle.Sum(r => r.Item.Memory));
+            var memory = Idle.Sum(r => r.Item.Memory);
+            var gain = memory > 0 ? $" and free {Format.Bytes(memory)}" : "";
             (Headline, Summary) = Idle.Count == 1
                 ? ("1 thing is running that nobody uses",
-                    $"You can stop it now and free {memory}. {Idle[0].Item.Back}")
+                    $"You can stop it now{gain}. {Idle[0].Item.Back}")
                 : ($"{Idle.Count} things are running that nobody uses",
-                    $"You can stop them now and free {memory}. Each one says when it comes back.");
+                    $"You can stop them now{gain}. Each one says when it comes back.");
             Glyph = Glyphs.Stop;
         }
         StopAllText = Idle.Count > 1 ? $"Stop all {Idle.Count}" : "";
@@ -165,7 +166,9 @@ public sealed partial class RunningList(Func<IReadOnlyCollection<RunningItem>, T
             return new(failed == 1 ? $"{results[0].Item.Name} still runs" : "They still run", results[0].Problem!, Tone.Warn);
 
         var title = stopped.Count == 1 ? $"Stopped {stopped[0].Name}" : $"Stopped {stopped.Count}";
-        var text = $"{Format.Bytes(stopped.Sum(i => i.Memory))} free again.";
+        var memory = stopped.Sum(i => i.Memory);
+        var text = memory > 0 ? $"{Format.Bytes(memory)} free again."
+            : "That frees hardly any memory, because other services run in the same process.";
         if (failed > 0) return new(title, $"{text} {failed} still {(failed == 1 ? "runs" : "run")}, see the note there.", Tone.Warn);
         return stopped is [var only] && FileToStartAgain(only) is { } file
             ? new(title, text, ActionText: "Start again", Action: () => Launcher.Open(file))

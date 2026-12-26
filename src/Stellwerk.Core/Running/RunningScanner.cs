@@ -41,7 +41,7 @@ public sealed class RunningScanner
         if (deep) _users = _serviceUsers.Find(services.Where(s => s.Rule.Idle is not null).Select(Watch), table);
         List<RunningItem> items =
         [
-            .. services.Select(s => Describe(s.Rule, s.Service, table)).OfType<RunningItem>(),
+            .. services.Select(s => Describe(s.Rule, s.Service, table, running)).OfType<RunningItem>(),
             .. _programs.Find(table, running.Select(s => s.Pid).ToHashSet(), OpenWindows.Owners()),
         ];
         if (deep) Note(items);
@@ -62,7 +62,7 @@ public sealed class RunningScanner
 
     static WatchedService Watch((ServiceRule Rule, RunningService Service) s) => new(s.Rule.Name, s.Rule.Idle!, s.Service.Pid);
 
-    RunningItem? Describe(ServiceRule rule, RunningService service, ProcessTable table)
+    RunningItem? Describe(ServiceRule rule, RunningService service, ProcessTable table, IReadOnlyCollection<RunningService> running)
     {
         if (table.Find(service.Pid) is not { } process) return null;
         var user = _users.GetValueOrDefault(rule.Name);
@@ -76,6 +76,7 @@ public sealed class RunningScanner
                 : user is not null || _activity.IsBusy(process) ? RunState.InUse
                 : RunState.Idle,
             Processes = [process],
+            SharedWith = running.Count(s => s.Pid == service.Pid) - 1,
             What = rule.For ?? rule.Lose,
             Back = rule.Back ?? "",
             By = user,

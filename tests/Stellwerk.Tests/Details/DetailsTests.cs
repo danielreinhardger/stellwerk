@@ -41,6 +41,7 @@ public class DetailsTests
         Assert.Equal("While a, b or c runs, or while any program has loaded x.dll or y.dll, or while a VPN is connected",
             ServiceDetails.CountsAsUsed(new(["a", "b", "c"], ["x.dll", "y.dll"], Vpn: true)));
         Assert.Equal("While wsl runs, or while a virtual machine runs", ServiceDetails.CountsAsUsed(new(["wsl"], VirtualMachine: true)));
+        Assert.Equal("While this PC shares its internet connection", ServiceDetails.CountsAsUsed(new(Sharing: true)));
         Assert.Equal("", ServiceDetails.CountsAsUsed(new()));
     }
 
@@ -48,7 +49,7 @@ public class DetailsTests
     public void A_service_tells_its_state_name_and_file()
     {
         var facts = Services.Of("RpcSs");       // runs on every PC
-        Assert.Matches(@"^Since .+, for .+\. Process \d+\.$", TextOf(facts, "Running"));
+        Assert.Matches(@"^Since .+, for .+\. Process \d+(, shared with \d+ other services?)?\.$", TextOf(facts, "Running"));
         Assert.Equal("With Windows (Automatic)", TextOf(facts, "Starts"));
         Assert.Equal("RpcSs", TextOf(facts, "Service name"));
         Assert.Contains("svchost.exe\nMicrosoft Corporation, version ", TextOf(facts, "File"));
