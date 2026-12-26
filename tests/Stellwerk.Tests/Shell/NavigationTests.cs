@@ -7,6 +7,8 @@ public class NavigationTests
     sealed class CountingPage : IPage
     {
         public int Loads { get; private set; }
+        public List<bool> Visible { get; } = [];
+        public bool IsVisible { set => Visible.Add(value); }
 
         public Task LoadAsync()
         {
@@ -55,6 +57,23 @@ public class NavigationTests
         navigation.Go(PageId.History);
         navigation.Go(PageId.History);
         Assert.Equal((PageId.History, 1), (navigation.Selected?.Id, changes));
+    }
+
+    /// <summary>The view of a page tells late that it is gone, and by then someone may be back already.</summary>
+    [Fact]
+    public void A_page_knows_whether_it_is_on_screen()
+    {
+        var (home, history) = (new CountingPage(), new CountingPage());
+        var navigation = new Navigation
+        {
+            Items = [new(PageId.Home, "", "", () => new(home, null!)), new(PageId.History, "", "", () => new(history, null!))],
+        };
+        navigation.PropertyChanged += (_, _) => Assert.DoesNotContain(true, history.Visible);     // only once it is really there
+        navigation.Go(PageId.Home);
+        navigation.Go(PageId.History);
+        navigation.Go(PageId.History);
+        Assert.Equal([true, false], home.Visible);
+        Assert.Equal([true], history.Visible);
     }
 
     [Fact]

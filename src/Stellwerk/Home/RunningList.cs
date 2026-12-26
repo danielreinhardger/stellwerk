@@ -43,6 +43,10 @@ public sealed partial class RunningList(Func<IReadOnlyCollection<RunningItem>, T
     public string InUseTitle { get => _inUseTitle; private set => Set(ref _inUseTitle, value); }
     /// <summary>"" when the list is empty.</summary>
     public string OthersTitle { get => _othersTitle; private set => Set(ref _othersTitle, value); }
+    /// <summary>What someone has opened stays open when they come back to the page.</summary>
+    public bool ShowsInUse { get; set; }
+    /// <inheritdoc cref="ShowsInUse"/>
+    public bool ShowsOthers { get; set; }
 
     public void Show(IReadOnlyList<RunningItem> items)
     {

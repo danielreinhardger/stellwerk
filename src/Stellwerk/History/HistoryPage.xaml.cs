@@ -1,10 +1,11 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Stellwerk.Common;
+using Stellwerk.Shell;
 
 namespace Stellwerk.History;
 
-public sealed partial class HistoryPage : UserControl
+public sealed partial class HistoryPage : UserControl, IScrollable
 {
     readonly HistoryModel _model;
 
@@ -12,9 +13,9 @@ public sealed partial class HistoryPage : UserControl
     {
         _model = model;
         InitializeComponent();
-        Loaded += (_, _) => model.IsVisible = true;
-        Unloaded += (_, _) => model.IsVisible = IsLoaded;       // this comes late when someone is back already
     }
+
+    ScrollViewer IScrollable.Scroller => Scroller;
 
     internal static string NameOfUndo(string title) => $"Undo {title}";
 

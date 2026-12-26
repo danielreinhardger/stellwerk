@@ -34,6 +34,8 @@ public sealed partial class AfterStartSwitch(Worker worker, StartNotes notes) : 
     /// <summary>What is chosen, and what else was running since the window opened. Nothing leaves this list while it is open.</summary>
     public ObservableCollection<StartChoice> Choices { get; } = [];
     public string ChoicesTitle { get => _choicesTitle; private set => Set(ref _choicesTitle, value); }
+    /// <summary>What someone has opened stays open when they come back to the page.</summary>
+    public bool ShowsChoices { get; set; }
 
     /// <summary>Adds what is not in the list yet.</summary>
     public void Offer(IEnumerable<RunningItem> running)

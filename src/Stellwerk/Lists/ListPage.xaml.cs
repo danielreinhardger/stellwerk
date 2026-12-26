@@ -5,7 +5,7 @@ using Stellwerk.Shell;
 
 namespace Stellwerk.Lists;
 
-public sealed partial class ListPage : UserControl, ISearchable
+public sealed partial class ListPage : UserControl, ISearchable, IScrollable
 {
     readonly ListModel _model;
 
@@ -14,10 +14,10 @@ public sealed partial class ListPage : UserControl, ISearchable
         _model = model;
         InitializeComponent();
         OrderBox.ItemsSource = Show.List(model.Orders.Select(order => order.Name));
-        OrderBox.SelectedIndex = 0;
-        Loaded += (_, _) => model.IsVisible = true;
-        Unloaded += (_, _) => model.IsVisible = IsLoaded;       // this comes late when someone is back already
+        OrderBox.SelectedIndex = model.Orders.TakeWhile(order => order != model.Order).Count();
     }
+
+    ScrollViewer IScrollable.Scroller => Scroller;
 
     public void FocusSearch() => Search.Focus(FocusState.Keyboard);
 

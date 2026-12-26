@@ -73,7 +73,7 @@ public sealed partial class ListModel : Observable, IPage, IListSink
         set
         {
             _isVisible = value;
-            // Not when it goes: the page that takes its place may have said so before.
+            // Not when it goes, because the window takes care of that.
             if (value) _messages.IsRaised = ShowsBar;
         }
     }

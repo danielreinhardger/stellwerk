@@ -88,7 +88,7 @@ public partial class App : Application
                 var hints = new HintList(journal, windowsUpdate, dialog, navigator);
                 var afterStart = new AfterStartSwitch(worker, new StartNotes(data));
                 var model = new HomeModel(new PcWatch(usage, isManaged), running, afterStart, new AutoStopSwitch(worker), hints, navigator);
-                return new(model, new HomePage(model));
+                return new(model, () => new HomePage(model));
             }),
             new(PageId.Services, "Services", Glyphs.Services, () => List(new ServiceList(journal, services, isManaged))),
             new(PageId.Apps, "Apps", Glyphs.Apps, () => List(new AppList(apps, isManaged)), loadsOnce: true),
@@ -99,19 +99,19 @@ public partial class App : Application
             new(PageId.Privacy, "Privacy", Glyphs.Privacy, () =>
             {
                 var model = new PrivacyModel(data.Cache, worker, log, isManaged);
-                return new(model, new PrivacyPage(model));
+                return new(model, () => new PrivacyPage(model));
             }),
             new(PageId.History, "History", Glyphs.History, () =>
             {
                 var model = new HistoryModel(journal, worker);
-                return new(model, new HistoryPage(model));
+                return new(model, () => new HistoryPage(model));
             }),
         ];
 
         PageView List(ListSource source)
         {
             var model = new ListModel(source, worker, messages);
-            return new(model, new ListPage(model));
+            return new(model, () => new ListPage(model));
         }
     }
 }

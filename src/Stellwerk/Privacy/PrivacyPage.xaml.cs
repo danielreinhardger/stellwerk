@@ -2,10 +2,11 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Stellwerk.Common;
 using Stellwerk.Core.Privacy;
+using Stellwerk.Shell;
 
 namespace Stellwerk.Privacy;
 
-public sealed partial class PrivacyPage : UserControl
+public sealed partial class PrivacyPage : UserControl, IScrollable
 {
     readonly PrivacyModel _model;
 
@@ -16,6 +17,8 @@ public sealed partial class PrivacyPage : UserControl
         Offer(Level, Noid.PrivacyModes, model.PrivacyLevel);
         Offer(Dns, Noid.DnsProviders, model.DnsProvider);
     }
+
+    ScrollViewer IScrollable.Scroller => Scroller;
 
     static void Offer(ComboBox box, IReadOnlyList<string> choices, string chosen)
     {

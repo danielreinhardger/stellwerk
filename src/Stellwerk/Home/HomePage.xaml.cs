@@ -1,10 +1,11 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Stellwerk.Common;
+using Stellwerk.Shell;
 
 namespace Stellwerk.Home;
 
-public sealed partial class HomePage : UserControl
+public sealed partial class HomePage : UserControl, IScrollable
 {
     static readonly TimeSpan BetweenLooks = TimeSpan.FromSeconds(3);
 
@@ -19,11 +20,12 @@ public sealed partial class HomePage : UserControl
         Loaded += (_, _) => _timer.Start();
         Unloaded += (_, _) =>
         {
-            if (IsLoaded) return;       // this comes late when someone is back already
             _timer.Stop();
             model.Leave();
         };
     }
+
+    ScrollViewer IScrollable.Scroller => Scroller;
 
     /// <summary>Not while the window is minimised.</summary>
     async void OnTick(object? sender, object e)

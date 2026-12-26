@@ -17,7 +17,7 @@
     </DataTemplate>
   </UserControl.Resources>
 
-  <ScrollViewer>
+  <ScrollViewer x:Name="Scroller">
     <c:PageColumn>
       <TextBlock Text="Privacy" Style="{StaticResource PageTitle}"/>
       <TextBlock Text="Runs the official noid-privacy release. It backs up every setting before changing it, and undo restores that backup."

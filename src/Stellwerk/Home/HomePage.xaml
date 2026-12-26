@@ -101,7 +101,7 @@
     </DataTemplate>
   </UserControl.Resources>
 
-  <ScrollViewer>
+  <ScrollViewer x:Name="Scroller">
     <c:PageColumn>
       <TextBlock Text="Home" Style="{StaticResource PageTitle}" Margin="0,0,0,16"/>
 
@@ -172,6 +172,7 @@
       <StackPanel Spacing="4" Margin="0,16,0,0">
         <Expander Header="{x:Bind _model.Running.InUseTitle, Mode=OneWay}"
                   AutomationProperties.Name="{x:Bind _model.Running.InUseTitle, Mode=OneWay}"
+                  IsExpanded="{x:Bind _model.Running.ShowsInUse, Mode=TwoWay}"
                   Style="{StaticResource Group}"
                   Visibility="{x:Bind c:Show.Text(_model.Running.InUseTitle), Mode=OneWay}">
           <ItemsRepeater ItemsSource="{x:Bind _model.Running.InUse}"
@@ -180,6 +181,7 @@
         </Expander>
         <Expander Header="{x:Bind _model.Running.OthersTitle, Mode=OneWay}"
                   AutomationProperties.Name="{x:Bind _model.Running.OthersTitle, Mode=OneWay}"
+                  IsExpanded="{x:Bind _model.Running.ShowsOthers, Mode=TwoWay}"
                   Style="{StaticResource Group}"
                   Visibility="{x:Bind c:Show.Text(_model.Running.OthersTitle), Mode=OneWay}">
           <StackPanel>
@@ -207,6 +209,7 @@
         </c:Card>
         <Expander Header="{x:Bind _model.AfterStart.ChoicesTitle, Mode=OneWay}"
                   AutomationProperties.Name="{x:Bind _model.AfterStart.ChoicesTitle, Mode=OneWay}"
+                  IsExpanded="{x:Bind _model.AfterStart.ShowsChoices, Mode=TwoWay}"
                   Style="{StaticResource Group}">
           <ItemsRepeater ItemsSource="{x:Bind _model.AfterStart.Choices}">
             <DataTemplate x:DataType="h:StartChoice">

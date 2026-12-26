@@ -114,6 +114,11 @@ It is WinUI 3, and looks and behaves the way WinUI does. `Theme.xaml` only has w
   something that can be seen, as functions that the pages call in their bindings. So tests need no window and no Windows App Runtime.
 - **Almost everything on a page is a `Card`**: symbol, title, text, something on the right, and details that fold open. WinUI has its
   `Expander` for this, but one takes about 0.3 MB, and lists are long. Long lists are an `ItemsRepeater`, which only draws what is visible.
+- **A page keeps its model, not its view.** Every visit makes a new view, which takes about 10 ms. When views were kept, looking at every page
+  once took 40 MB. So whatever has to be the same when someone comes back is in the model (order, search, what is open) or in `PageView`
+  (how far down). Whether a page is on screen is told by the `Navigation`, because a view tells late that it is gone.
+- **`Tidying`** gives memory back after that. The controls are memory of Windows, which .NET does not see, so it would not hurry. It takes two
+  rounds: the first lets go of the controls, the second finds what they had held.
 - **`WindowThread`** carries everything that goes on after waiting. Windows would end the program without a word when that fails.
 - **`Observable`** tells the window about changes on the window's own thread. Models may change from any thread, lists may not.
 
@@ -127,6 +132,7 @@ What the compiler does not tell, and what cost time once:
   over as a base type need `As<T>()`.
 - `x:Load` finds its element by name, and in the rows of an `ItemsControl` it does not. In those of an `ItemsRepeater` it does.
 - When the page changes, `Loaded` of the new one comes before `Unloaded` of the old one.
+- Freed memory of Windows stays with the program until `HeapSetInformation` asks for it. That was 7 MB after a look at every page.
 - Types that a page uses may not have public `init` properties, so records declare theirs.
 - A `ProgressBar` slides to each new value. On Home, that took more CPU than looking at the whole PC.
 - A `StackPanel` with a `MaxWidth` ends up too far to the right in a wide window. `PageColumn` places the column of a page instead.

@@ -22,7 +22,7 @@ public sealed partial class HistoryModel : Observable, IPage
         };
     }
 
-    /// <summary>Set by the page. Nobody needs a new list while another page is shown, because every visit loads it.</summary>
+    /// <summary>Nobody needs a new list while another page is shown, because every visit loads it.</summary>
     public bool IsVisible { get; set; }
 
     /// <summary>Newest first.</summary>
