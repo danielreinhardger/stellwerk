@@ -28,8 +28,8 @@ static partial class ComClass
     }
 
     /// <summary>
-    /// The same error with the text that Windows has for it, or null when it has that already. .NET adds the text itself, but not in a
-    /// program that is compiled in advance. To be asked in a "when", before another call can replace what Windows knows about it.
+    /// The same error with the text that Windows has for it, or null when it has that already. .NET adds the text itself, but in a program
+    /// that is compiled in advance every error is only an "Unexpected HRESULT". What an object said beyond that is lost there.
     /// </summary>
     public static Exception? Explain(Exception error) => RuntimeFeature.IsDynamicCodeSupported ? null : error switch
     {
@@ -39,10 +39,9 @@ static partial class ComClass
         _ => null,
     };
 
-    /// <summary>What the object itself said, such as "(11,19):Priority:x", or else what the code means. In the words of .NET.</summary>
+    /// <summary>What a code means, written as .NET does it. Codes without a text stand for themselves.</summary>
     internal static string TextOf(int code)
     {
-        if (GetErrorInfo(0, out var said) == 0 && said?.GetDescription() is { Length: > 0 } reason) return reason;
         var meaning = Marshal.GetPInvokeErrorMessage(code);
         return meaning.EndsWith($"(0x{code:x8})", StringComparison.Ordinal) ? $"0x{code:X8}" : $"{meaning} (0x{code:X8})";
     }
@@ -51,7 +50,6 @@ static partial class ComClass
     [LibraryImport("combase.dll")]
     private static partial int CoCreateInstance(
         in Guid kind, nint outer, uint where, in Guid wanted, [MarshalAs(UnmanagedType.Interface)] out object made);
-    [LibraryImport("oleaut32.dll")] private static partial int GetErrorInfo(uint reserved, out IErrorInfo? said);
 }
 
 /// <summary>What script languages call. Stellwerk does not, but many interfaces begin with these functions.</summary>
@@ -62,15 +60,6 @@ partial interface IDispatch
     nint GetTypeInfo(uint index, uint language);
     void GetIDsOfNames(in Guid reserved, nint names, uint count, uint language, nint ids);
     void Invoke(int id, in Guid reserved, uint language, ushort how, nint arguments, nint result, nint error, nint wrongArgument);
-}
-
-/// <summary>What an object says about the last error on this thread.</summary>
-[GeneratedComInterface, Guid("1cf2b120-547d-101b-8e65-08002b2bd119")]
-partial interface IErrorInfo
-{
-    Guid GetInterface();
-    [return: MarshalAs(UnmanagedType.BStr)] string GetSource();
-    [return: MarshalAs(UnmanagedType.BStr)] string GetDescription();
 }
 
 /// <summary>A text, or null for nothing, where Windows takes a value of any kind.</summary>
