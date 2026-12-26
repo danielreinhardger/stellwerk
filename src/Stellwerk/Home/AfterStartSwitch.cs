@@ -10,7 +10,7 @@ namespace Stellwerk.Home;
 /// <summary>Something that can be closed after each start, with its check box.</summary>
 /// <param name="key">Its key in <see cref="Closable"/>.</param>
 /// <param name="changed">Called when the user changes the choice.</param>
-public sealed class StartChoice(string key, string name, bool isChosen, Action changed) : Observable
+public sealed partial class StartChoice(string key, string name, bool isChosen, Action changed) : Observable
 {
     bool _isChosen = isChosen;
 
@@ -27,7 +27,7 @@ public sealed class StartChoice(string key, string name, bool isChosen, Action c
 }
 
 /// <summary>The switch for closing things after each start, and the choice of what to close. The choice needs no approval.</summary>
-public sealed class AfterStartSwitch(Worker worker, StartNotes notes) : TaskSwitch(worker)
+public sealed partial class AfterStartSwitch(Worker worker, StartNotes notes) : TaskSwitch(worker)
 {
     string _choicesTitle = "";
 

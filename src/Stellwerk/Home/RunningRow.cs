@@ -5,13 +5,13 @@ using Stellwerk.Core.Running;
 namespace Stellwerk.Home;
 
 /// <summary>Something that runs in the background, as a row that follows what happens to it.</summary>
-public sealed class RunningRow : Entry
+public sealed partial class RunningRow : Entry
 {
     static readonly TimeSpan BetweenLookUps = TimeSpan.FromSeconds(10);
 
     string _memory = "", _note = "";
     IReadOnlyList<Fact> _usage = [];
-    bool _canStop, _isStopping, _isGone;
+    bool _canStop, _isStopping;
     DateTime _lookedUp;
 
     public RunningRow(RunningItem item, Func<RunningItem, IReadOnlyList<Fact>> detailsOf)
@@ -33,8 +33,6 @@ public sealed class RunningRow : Entry
     /// <summary>What happened when it was stopped, or "".</summary>
     public string Note { get => _note; set => Set(ref _note, value); }
     public bool IsStopping { get => _isStopping; set => Set(ref _isStopping, value); }
-    /// <summary>It was stopped, and the row is about to leave.</summary>
-    public bool IsGone { get => _isGone; set => Set(ref _isGone, value); }
 
     [MemberNotNull(nameof(Item))]
     public void Update(RunningItem item)

@@ -40,12 +40,11 @@ public sealed class SettingList(Journal journal, SettingDetails details, bool is
     {
         var all = rule.Values.Count;
         var isSet = matching == all;
-        return new()
+        return new(isSet ? AlreadySet : wasChangedBack ? ChangedBack : new(rule.Group))
         {
             Title = rule.Title,
             Detail = replacesPolicy ? rule.What + " Replaces a policy that something else has set." : rule.What,
             Glyph = Glyphs.FromCode(rule.Glyph),
-            Group = isSet ? AlreadySet : wasChangedBack ? ChangedBack : new(rule.Group),
             State = isSet ? "Set" : matching == 0 ? "Not set" : $"{matching} of {all} set",
             Tone = isSet ? Tone.Good : wasChangedBack ? Tone.Warn : Tone.None,
             IsRecommended = !isSet && !isManaged && !replacesPolicy && rule.Recommended,

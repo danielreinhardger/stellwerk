@@ -101,11 +101,11 @@ public sealed class HistoryModelTests : IDisposable
         Assert.Equal($"{changes.Time:t}  ·  5 changes", entry.Detail);
         Assert.Equal(
             [
-                new HistoryLine("C-0"),
-                new HistoryLine("C-1. Restart Windows."),
-                new HistoryLine("C-2: not done. Access denied.", Tone.Bad),
-                new HistoryLine("C-3: interrupted, may be half done", Tone.Warn),
-                new HistoryLine("C-4: undone"),
+                new Fact("", "C-0"),
+                new Fact("", "C-1. Restart Windows."),
+                new Fact("", "C-2: not done. Access denied.", Tone.Bad),
+                new Fact("", "C-3: interrupted, may be half done", Tone.Warn),
+                new Fact("", "C-4: undone"),
             ],
             entry.Lines);
     }
@@ -132,7 +132,7 @@ public sealed class HistoryModelTests : IDisposable
         var newer = Save("Same", time.AddMinutes(1), ItemStatus.Done);
         await _model.LoadAsync();
         var entries = _model.Days[0].Entries;
-        Assert.True(entries[0] is { IsFree: true, BlockedBy: null });
+        Assert.True(entries[0] is { IsFree: true, BlockedBy: "" });
         Assert.False(entries[1].IsFree);
         Assert.Equal($"Undo \"Same\" from {newer.Time:t} first. It changed the same thing later.", entries[1].BlockedBy);
     }

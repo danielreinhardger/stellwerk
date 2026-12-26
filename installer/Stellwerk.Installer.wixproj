@@ -16,6 +16,6 @@
     <RemoveDir Directories="$(AppFolder)" />
     <!-- Otherwise a new version number alone would change nothing. -->
     <Delete Files="$(MSBuildProjectDirectory)\$(IntermediateOutputPath)$(OutputName).msi" />
-    <Exec Command="dotnet publish ../src/Stellwerk -c Release -r win-x64 --self-contained false -p:DebugType=none -o &quot;$(AppFolder)&quot; -v q" />
+    <Exec Command="dotnet publish ../src/Stellwerk -c Release -o &quot;$(AppFolder)&quot; -v q" />
   </Target>
 </Project>

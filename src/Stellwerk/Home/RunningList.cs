@@ -6,11 +6,10 @@ using Stellwerk.Shell;
 namespace Stellwerk.Home;
 
 /// <summary>Answers the main question first: what runs right now that nobody uses, and one click to stop it.</summary>
-public sealed class RunningList(Func<IReadOnlyCollection<RunningItem>, Task<IReadOnlyList<StopResult>>> stop,
+public sealed partial class RunningList(Func<IReadOnlyCollection<RunningItem>, Task<IReadOnlyList<StopResult>>> stop,
     Func<RunningItem, IReadOnlyList<Fact>> detailsOf, MessageBar messages, IDialog dialog) : Observable
 {
-    static readonly TimeSpan RightAfter = TimeSpan.FromMinutes(2), FadeOut = TimeSpan.FromMilliseconds(200);
-    static readonly TimeSpan LongestLook = TimeSpan.FromSeconds(10);
+    static readonly TimeSpan RightAfter = TimeSpan.FromMinutes(2), LongestLook = TimeSpan.FromSeconds(10);
 
     sealed record Stopped(RunningItem Item, DateTime Time)
     {
@@ -29,7 +28,7 @@ public sealed class RunningList(Func<IReadOnlyCollection<RunningItem>, Task<IRea
     public ObservableCollection<RunningRow> Others { get; } = [];
 
     /// <summary>How many things run that nobody uses.</summary>
-    public int IdleCount => Idle.Count(r => !r.IsGone);
+    public int IdleCount => Idle.Count;
 
     public string Headline { get => _headline; private set => Set(ref _headline, value); }
     public string Summary { get => _summary; private set => Set(ref _summary, value); }
@@ -57,7 +56,7 @@ public sealed class RunningList(Func<IReadOnlyCollection<RunningItem>, Task<IRea
 
     public async Task StopAllAsync()
     {
-        List<RunningRow> rows = [.. Idle.Where(r => !r.IsStopping && !r.IsGone)];
+        List<RunningRow> rows = [.. Idle.Where(r => !r.IsStopping)];
         var doubtful = rows.FindAll(r => r.Item.AsksFirst);
         if (doubtful.Count == 0 || await dialog.AskAsync(QuestionAbout(rows.Count, doubtful))) await StopAsync(rows);
     }
@@ -72,7 +71,7 @@ public sealed class RunningList(Func<IReadOnlyCollection<RunningItem>, Task<IRea
     void Merge(ObservableCollection<RunningRow> rows, IEnumerable<RunningItem> items)
     {
         var now = items.ToDictionary(i => i.Id);
-        foreach (var row in rows.Where(r => !now.ContainsKey(r.Item.Id) && !r.IsStopping && !r.IsGone).ToList()) rows.Remove(row);
+        foreach (var row in rows.Where(r => !now.ContainsKey(r.Item.Id) && !r.IsStopping).ToList()) rows.Remove(row);
         foreach (var item in now.Values)
         {
             var row = rows.FirstOrDefault(r => r.Item.Id == item.Id);
@@ -94,24 +93,23 @@ public sealed class RunningList(Func<IReadOnlyCollection<RunningItem>, Task<IRea
 
     void Summarize()
     {
-        var idle = Idle.Where(r => !r.IsGone).ToList();
-        if (idle.Count == 0)
+        if (Idle.Count == 0)
         {
             (Headline, Glyph) = ("Nothing to stop", Glyphs.Check);
             Summary = "Everything Stellwerk knows is either stopped or in use.";
         }
         else
         {
-            var memory = Format.Bytes(idle.Sum(r => r.Item.Memory));
-            (Headline, Summary) = idle.Count == 1
+            var memory = Format.Bytes(Idle.Sum(r => r.Item.Memory));
+            (Headline, Summary) = Idle.Count == 1
                 ? ("1 thing is running that nobody uses",
-                    $"You can stop it now and free {memory}. {idle[0].Item.Back}")
-                : ($"{idle.Count} things are running that nobody uses",
+                    $"You can stop it now and free {memory}. {Idle[0].Item.Back}")
+                : ($"{Idle.Count} things are running that nobody uses",
                     $"You can stop them now and free {memory}. Each one says when it comes back.");
             Glyph = Glyphs.Stop;
         }
-        StopAllText = idle.Count > 1 ? $"Stop all {idle.Count}" : "";
-        CanStopAll = !idle.Exists(r => r.IsStopping);
+        StopAllText = Idle.Count > 1 ? $"Stop all {Idle.Count}" : "";
+        CanStopAll = !Idle.Any(r => r.IsStopping);
         InUseTitle = InUse.Count > 0 ? $"In use right now ({InUse.Count})" : "";
         OthersTitle = Others.Count > 0 ? $"Other background programs ({Others.Count})" : "";
     }
@@ -134,15 +132,14 @@ public sealed class RunningList(Func<IReadOnlyCollection<RunningItem>, Task<IRea
         {
             foreach (var row in rows) row.IsStopping = false;
         }
-        await RemoveStoppedAsync(rows, results);
+        RemoveStopped(rows, results);
         Summarize();
         messages.Show(Report(results));
     }
 
-    async Task RemoveStoppedAsync(IReadOnlyList<RunningRow> rows, IReadOnlyList<StopResult> results)
+    void RemoveStopped(IReadOnlyList<RunningRow> rows, IReadOnlyList<StopResult> results)
     {
         var problems = results.ToDictionary(r => r.Item.Id, r => r.Problem);
-        var gone = new List<RunningRow>();
         foreach (var row in rows)
         {
             if (problems[row.Item.Id] is { } problem)
@@ -151,12 +148,6 @@ public sealed class RunningList(Func<IReadOnlyCollection<RunningItem>, Task<IRea
                 continue;
             }
             _stopped[row.Item.Id] = new(row.Item, DateTime.UtcNow);
-            row.IsGone = true;
-            gone.Add(row);
-        }
-        if (gone.Count > 0 && Motion.IsOn) await Task.Delay(FadeOut);
-        foreach (var row in gone)
-        {
             Idle.Remove(row);
             Others.Remove(row);
         }

@@ -30,11 +30,12 @@ Three facts shape the rest:
 ## Parts
 
 ```
-Stellwerk            the window (WPF)
+Stellwerk            the window (WinUI 3)
   Home Lists Privacy History      one folder per page: a view and its model
   Details                         what an entry says when you open it
-  Shell                           window, navigation, messages, dialog, running a batch
+  Shell                           window, navigation, messages, dialog, running a batch, the Windows App Runtime
   Common                          what several pages share
+  Theme.xaml                      the few styles that WinUI does not have
 
 Stellwerk.Core       everything without a window
   Running                         what runs, who uses it, stopping it, the forecast
@@ -53,6 +54,9 @@ Who may use whom in `Stellwerk.Core`:
 | Changes | Common, Pc |
 | Services, Settings, Apps, Updates, Privacy | Common, Pc, Changes |
 | Running | all of the above |
+
+Each part names the types that it stores as JSON next to them (`ChangesJson`, `SettingsJson` and so on), because a native program cannot look
+at types while it runs. A type without that does not compile.
 
 `Pc` answers questions such as "what is the start type of this service". It does not know which services matter. That knowledge sits in the folder of the feature, next to its list in `Catalog`.
 
@@ -77,8 +81,8 @@ page    -> ListSource.Plan(rows)      change items, made by the operation they b
 - The helper trusts neither plan nor undo record, because any program of the user can write both. It never touches a service that Windows
   needs, no driver, only disables services from the list, only sets registry values as `settings.json` has them, only runs the
   noid-privacy release that is written down in the source, and refuses steps that need no administrator rights.
-- The user's environment variables are not trusted either. What the helper starts gets `CleanEnvironment`, and before the window asks for
-  approval, it looks for variables that make .NET load a file. Paths from a plan have to be on this PC (`LocalPath`), and settings have to
+- The user's environment variables are not trusted either. The helper empties them before it does anything else, what it starts gets
+  `CleanEnvironment`, and before the window asks for approval, it looks for variables that make .NET load a file. Paths from a plan have to be on this PC (`LocalPath`), and settings have to
   belong to the user in front of the screen (`Account`).
 - The window refuses to open with administrator rights. It starts winget, opens programs again and follows links, all of which any program
   of the user can replace.
@@ -102,6 +106,32 @@ page    -> ListSource.Plan(rows)      change items, made by the operation they b
 `--after-start` has no special rights on purpose. It reads a file that any program of the user can change, and it reaches services only
 through the task for `--stop-now`, which checks every name itself.
 
+## The window
+
+It is WinUI 3, and looks and behaves the way WinUI does. `Theme.xaml` only has what WinUI lacks.
+
+- **Models know nothing of WinUI.** They have texts, a `Tone`, a `Glyph`, and pictures as pixels (`Picture`). `Common/Show.cs` turns that into
+  something that can be seen, as functions that the pages call in their bindings. So tests need no window and no Windows App Runtime.
+- **Almost everything on a page is a `Card`**: symbol, title, text, something on the right, and details that fold open. WinUI has its
+  `Expander` for this, but one takes about 0.3 MB, and lists are long. Long lists are an `ItemsRepeater`, which only draws what is visible.
+- **`WindowThread`** carries everything that goes on after waiting. Windows would end the program without a word when that fails.
+- **`Observable`** tells the window about changes on the window's own thread. Models may change from any thread, lists may not.
+
+What the compiler does not tell, and what cost time once:
+
+- When a value becomes null, a binding that hands it to a function is skipped, unless it has a `FallbackValue`. Rows are used again while
+  scrolling, so a row then shows the picture of another one. A test looks for this.
+- Lists only reach the window through `Show.List`, or have to be named in `Show.cs`. Others fail in the native program with "The parameter is
+  incorrect". A test looks for this too.
+- The native program leaves out types that nothing uses. `x is OverlappedPresenter` is then false without a word, so objects that WinUI hands
+  over as a base type need `As<T>()`.
+- `x:Load` finds its element by name, and in the rows of an `ItemsControl` it does not. In those of an `ItemsRepeater` it does.
+- When the page changes, `Loaded` of the new one comes before `Unloaded` of the old one.
+- Types that a page uses may not have public `init` properties, so records declare theirs.
+- A `ProgressBar` slides to each new value. On Home, that took more CPU than looking at the whole PC.
+- A `StackPanel` with a `MaxWidth` ends up too far to the right in a wide window. `PageColumn` places the column of a page instead.
+- `dotnet publish` forgets the pages without `EnableMsixTooling`. The program then ends with 0xC000027B, which only says that something failed.
+
 ## How Home looks at the PC
 
 ```
@@ -124,7 +154,7 @@ The folders are cut so that a piece of work stays inside one of them. That is wh
 | What runs | `Core/Running`, `Home` | `Pc`, the lists of services and apps |
 | Undo and rights | `Core/Changes`, `History` | nothing |
 | Access to Windows | `Core/Pc` | nothing |
-| How it looks | `Theme`, `Common`, `Shell/*View.xaml` | the resource keys |
+| How it looks | `Theme.xaml`, `Common`, `Shell/*View.xaml` | the resource keys |
 
 How to go about it:
 
@@ -160,13 +190,19 @@ Look at what changed, then enter version and SHA-256 in `Noid.Release`. GitHub s
    (`installer/Try.ps1`), and puts it into a draft release.
 3. Download that file and open it. Write what is new, then publish the draft.
 
+For a newer Windows App SDK, change both versions in `Stellwerk.csproj` and the one in the text of `Shell/AppRuntime.cs`. A test compares them.
+
 `dotnet build installer -c Release` builds the same file here. WiX stays at 5.0.2, because newer versions ask for a maintenance fee agreement.
 
-Two decisions keep the file small. It was 57 MB before, and a tool against bloat should not be bloat:
+Three decisions keep the file small. It was 57 MB once, and a tool against bloat should not be bloat:
 
-- **.NET is not in it.** It is shared with other programs, and Windows Update can keep it up to date. `installer/DotNet.wxs` offers to get it.
+- **It is one native program.** Of .NET, it only contains what it uses, about 10 of its 15 MB. Version 0.2 needed the .NET Desktop Runtime on
+  the PC instead and was 0.6 MB. A native program also cannot be made to load a profiler or another .NET.
+- **The Windows App Runtime is not in it.** It is shared with other apps, and Windows keeps it up to date. Taking it along would add about
+  50 MB. `Shell/AppRuntime.cs` offers to get it, and nothing that runs without a window needs it.
 - **`Pc/PackageInterfaces.cs` talks to the Store part of Windows directly.** The usual way is a target framework such as
-  `net11.0-windows10.0.26100.0`, which adds a library of 27 MB for about 15 calls.
+  `net11.0-windows10.0.26100.0`. The window has that now, but the library stays without it, and so do the tasks and the helper.
+  `ComClass`, `TaskInterfaces` and `UpdateInterfaces` do the same for the task scheduler and Windows Update.
 
 ## What must never change
 

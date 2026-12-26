@@ -1,196 +1,178 @@
 <UserControl x:Class="Stellwerk.Lists.ListPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:c="clr-namespace:Stellwerk.Common"
-             xmlns:l="clr-namespace:Stellwerk.Lists">
+             xmlns:c="using:Stellwerk.Common"
+             xmlns:l="using:Stellwerk.Lists"
+             IsTabStop="False">
   <UserControl.Resources>
-
-    <!-- Takes the place of the check box while Stellwerk works on the row -->
-    <DataTemplate x:Key="PhaseCell" DataType="{x:Type l:Row}">
-      <Grid Width="20" Margin="0,0,14,0">
-        <Control x:Name="Working" Style="{StaticResource Ring}" Visibility="Collapsed"/>
-        <TextBlock x:Name="Symbol" Style="{StaticResource Glyph}"/>
-      </Grid>
-      <DataTemplate.Triggers>
-        <DataTrigger Binding="{Binding Phase}" Value="Waiting">
-          <Setter TargetName="Symbol" Property="Text" Value="{x:Static c:Glyphs.Clock}"/>
-          <Setter TargetName="Symbol" Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}"/>
-        </DataTrigger>
-        <DataTrigger Binding="{Binding Phase}" Value="Working">
-          <Setter TargetName="Working" Property="Visibility" Value="Visible"/>
-        </DataTrigger>
-        <DataTrigger Binding="{Binding Phase}" Value="Done">
-          <Setter TargetName="Symbol" Property="Text" Value="{x:Static c:Glyphs.Check}"/>
-          <Setter TargetName="Symbol" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}"/>
-        </DataTrigger>
-        <DataTrigger Binding="{Binding Phase}" Value="Failed">
-          <Setter TargetName="Symbol" Property="Text" Value="{x:Static c:Glyphs.Error}"/>
-          <Setter TargetName="Symbol" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
-        </DataTrigger>
-      </DataTemplate.Triggers>
-    </DataTemplate>
-
-    <DataTemplate x:Key="RowCell" DataType="{x:Type l:Row}">
-      <Border x:Name="Frame" Style="{StaticResource HoverCard}" MouseLeftButtonUp="OnRowClick">
-        <StackPanel VerticalAlignment="Center">
+    <DataTemplate x:Key="RowCell" x:DataType="l:Row">
+      <c:Card Glyph="{x:Bind Glyph}"
+              Icon="{x:Bind Icon, Mode=OneWay}"
+              Title="{x:Bind Title}"
+              Detail="{x:Bind Detail, Mode=OneWay}"
+              Note="{x:Bind Problem, Mode=OneWay}"
+              NoteTone="Bad"
+              Details="{x:Bind Details}"
+              IsMarked="{x:Bind l:ListPage.StandsOut(IsSelected, Phase), Mode=OneWay}"
+              Tag="{x:Bind}"
+              Pressed="OnRowPressed">
+        <c:Card.Leading>
           <Grid>
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="Auto"/>
-              <ColumnDefinition Width="Auto"/>
-              <ColumnDefinition/>
-              <ColumnDefinition Width="Auto"/>
-              <ColumnDefinition Width="Auto"/>
-              <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <CheckBox x:Name="Choice" MinWidth="0" Margin="0,0,14,0" VerticalAlignment="Center" Visibility="Collapsed"
-                      IsChecked="{Binding IsSelected}"
-                      IsEnabled="{Binding DataContext.IsIdle, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                      AutomationProperties.Name="{Binding Title}"/>
-            <ContentPresenter x:Name="Progress" Content="{Binding}" ContentTemplate="{StaticResource PhaseCell}"/>
-            <ContentPresenter Grid.Column="1" Content="{Binding}" ContentTemplate="{StaticResource IconCell}"
-                              VerticalAlignment="Center" Margin="0,0,16,0"/>
-            <StackPanel Grid.Column="2" VerticalAlignment="Center">
-              <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
-              <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}"
-                         Visibility="{Binding Detail, Converter={StaticResource Show}}"/>
-              <TextBlock Text="{Binding Problem}" FontSize="12" TextWrapping="Wrap"
-                         Foreground="{DynamicResource SystemFillColorCriticalBrush}"
-                         Visibility="{Binding Problem, Converter={StaticResource Show}}"/>
-            </StackPanel>
-            <TextBlock Grid.Column="3" Text="{Binding Meta}" Style="{StaticResource Caption}" VerticalAlignment="Center"
-                       TextAlignment="Right" Margin="16,0,0,0"/>
-            <Border Grid.Column="4" Style="{StaticResource Pill}" Margin="16,0,0,0">
-              <TextBlock Text="{Binding State}" Style="{StaticResource Tone}"/>
-            </Border>
-            <ToggleButton Grid.Column="5" Style="{StaticResource DetailsToggle}"
-                          AutomationProperties.Name="{Binding Title, StringFormat=Details of {0}}"/>
+            <CheckBox IsChecked="{x:Bind IsSelected, Mode=OneWay}"
+                      IsEnabled="{x:Bind IsFree, Mode=OneWay}"
+                      Visibility="{x:Bind l:ListPage.OffersChoice(CanSelect, Phase), Mode=OneWay}"
+                      MinWidth="0"
+                      Margin="0,0,14,0"
+                      Tag="{x:Bind}"
+                      Click="OnChoice"
+                      AutomationProperties.Name="{x:Bind Title}"
+                      AutomationProperties.HelpText="{x:Bind Detail, Mode=OneWay}"/>
+            <!-- Takes the place of the check box while Stellwerk works on the row. Most rows never get to that. -->
+            <Grid x:Name="Progress" x:Load="{x:Bind l:ListPage.HasPhase(Phase), Mode=OneWay}" Width="20" Margin="0,0,14,0">
+              <FontIcon Glyph="{x:Bind l:ListPage.Symbol(Phase), Mode=OneWay}"
+                        Style="{x:Bind c:Show.SymbolStyle(Tone), Mode=OneWay}"
+                        FontSize="16"/>
+              <ProgressRing Width="20"
+                            Height="20"
+                            MinWidth="20"
+                            MinHeight="20"
+                            IsActive="{x:Bind l:ListPage.IsWorking(Phase), Mode=OneWay}"/>
+            </Grid>
           </Grid>
-          <ContentPresenter Content="{Binding}" Style="{StaticResource DetailsPlace}" MouseLeftButtonUp="OnDetailsClick"/>
+        </c:Card.Leading>
+        <StackPanel Orientation="Horizontal" Spacing="16">
+          <TextBlock Text="{x:Bind Meta, Mode=OneWay}" Style="{StaticResource Caption}" TextWrapping="NoWrap" VerticalAlignment="Center"/>
+          <Border Style="{x:Bind c:Show.PillStyle(Tone), Mode=OneWay}" Visibility="{x:Bind c:Show.Text(State), Mode=OneWay}">
+            <TextBlock Text="{x:Bind State, Mode=OneWay}" Style="{x:Bind c:Show.TextStyle(Tone), Mode=OneWay}" MaxWidth="300"/>
+          </Border>
         </StackPanel>
-      </Border>
-      <DataTemplate.Triggers>
-        <!-- Most rows never get to that, so it is only made for those that do -->
-        <DataTrigger Binding="{Binding Phase}" Value="None">
-          <Setter TargetName="Progress" Property="Visibility" Value="Collapsed"/>
-        </DataTrigger>
-        <MultiDataTrigger>
-          <MultiDataTrigger.Conditions>
-            <Condition Binding="{Binding CanSelect}" Value="True"/>
-            <Condition Binding="{Binding Phase}" Value="None"/>
-          </MultiDataTrigger.Conditions>
-          <Setter TargetName="Choice" Property="Visibility" Value="Visible"/>
-        </MultiDataTrigger>
-        <MultiDataTrigger>
-          <MultiDataTrigger.Conditions>
-            <Condition Binding="{Binding IsSelected}" Value="True"/>
-            <Condition Binding="{Binding Phase}" Value="None"/>
-          </MultiDataTrigger.Conditions>
-          <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
-        </MultiDataTrigger>
-        <DataTrigger Binding="{Binding Phase}" Value="Working">
-          <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
-        </DataTrigger>
-      </DataTemplate.Triggers>
+      </c:Card>
     </DataTemplate>
 
-    <DataTemplate x:Key="GroupCell" DataType="{x:Type l:GroupView}">
-      <Grid Visibility="{Binding IsEmpty, Converter={StaticResource Hide}}">
-        <StackPanel Visibility="{Binding Folds, Converter={StaticResource Hide}}">
-          <TextBlock Text="{Binding Header}" Style="{StaticResource Section}"/>
-          <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource RowCell}" Focusable="False"/>
-        </StackPanel>
-        <Expander Style="{StaticResource Fold}" Header="{Binding Header}" IsExpanded="{Binding IsOpen}"
-                  Visibility="{Binding Folds, Converter={StaticResource Show}}">
-          <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource RowCell}" Focusable="False"/>
-        </Expander>
-      </Grid>
-    </DataTemplate>
-
-    <DataTemplate x:Key="NoticeCell" DataType="{x:Type l:Notice}">
-      <Border x:Name="Frame" CornerRadius="4" BorderThickness="1" Padding="16,12" Margin="0,0,0,8"
-              BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-              Background="{DynamicResource SystemFillColorAttentionBackgroundBrush}">
-        <DockPanel>
-          <TextBlock x:Name="Symbol" Text="{x:Static c:Glyphs.Info}" Style="{StaticResource Glyph}" VerticalAlignment="Top"
-                     Margin="0,2,14,0" Foreground="{DynamicResource SystemFillColorAttentionBrush}"/>
-          <Button DockPanel.Dock="Right" Content="{Binding ButtonText}" Click="OnNotice" VerticalAlignment="Center" Margin="16,0,0,0"/>
-          <StackPanel VerticalAlignment="Center">
-            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Visibility="{Binding Text, Converter={StaticResource Show}}"/>
+    <l:GroupTemplates x:Key="GroupCell">
+      <l:GroupTemplates.Open>
+        <DataTemplate x:DataType="l:GroupView">
+          <StackPanel>
+            <TextBlock Text="{x:Bind Header}" Style="{StaticResource Section}"/>
+            <ItemsRepeater ItemsSource="{x:Bind c:Show.List(Rows)}" ItemTemplate="{StaticResource RowCell}" Layout="{StaticResource Rows}"/>
           </StackPanel>
-        </DockPanel>
-      </Border>
-      <DataTemplate.Triggers>
-        <DataTrigger Binding="{Binding Tone}" Value="Bad">
-          <Setter TargetName="Frame" Property="Background" Value="{DynamicResource SystemFillColorCriticalBackgroundBrush}"/>
-          <Setter TargetName="Symbol" Property="Text" Value="{x:Static c:Glyphs.Error}"/>
-          <Setter TargetName="Symbol" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
-        </DataTrigger>
-        <DataTrigger Binding="{Binding Tone}" Value="Warn">
-          <Setter TargetName="Frame" Property="Background" Value="{DynamicResource SystemFillColorCautionBackgroundBrush}"/>
-          <Setter TargetName="Symbol" Property="Text" Value="{x:Static c:Glyphs.Warning}"/>
-          <Setter TargetName="Symbol" Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}"/>
-        </DataTrigger>
-      </DataTemplate.Triggers>
-    </DataTemplate>
+        </DataTemplate>
+      </l:GroupTemplates.Open>
+      <l:GroupTemplates.Folded>
+        <DataTemplate x:DataType="l:GroupView">
+          <Expander Header="{x:Bind Header}" IsExpanded="{x:Bind IsOpen, Mode=TwoWay}" Style="{StaticResource Group}" Margin="0,16,0,0">
+            <ItemsRepeater ItemsSource="{x:Bind c:Show.List(Rows)}" ItemTemplate="{StaticResource RowCell}" Layout="{StaticResource Rows}"/>
+          </Expander>
+        </DataTemplate>
+      </l:GroupTemplates.Folded>
+    </l:GroupTemplates>
   </UserControl.Resources>
 
   <Grid>
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-      <StackPanel Margin="36,28,36,112" MaxWidth="1000">
-        <TextBlock Text="{Binding Source.Title}" Style="{StaticResource Title}"/>
-        <TextBlock Text="{Binding Source.Intro}" Style="{StaticResource Muted}" Margin="0,4,0,16"/>
-        <ContentControl Content="{Binding Notice}" ContentTemplate="{StaticResource NoticeCell}" Focusable="False"
-                        Visibility="{Binding Notice, Converter={StaticResource Show}}"/>
+    <ScrollViewer x:Name="Scroller">
+      <c:PageColumn>
+        <TextBlock Text="{x:Bind _model.Source.Title}" Style="{StaticResource PageTitle}"/>
+        <TextBlock Text="{x:Bind _model.Source.Intro}" Style="{StaticResource Muted}" Margin="0,4,0,16"/>
+        <InfoBar x:Name="NoticeBar"
+                 x:Load="{x:Bind l:ListPage.IsThere(_model.Notice), Mode=OneWay, FallbackValue=False}"
+                 IsOpen="True"
+                 IsClosable="False"
+                 Title="{x:Bind _model.Notice.Title, Mode=OneWay}"
+                 Message="{x:Bind _model.Notice.Text, Mode=OneWay}"
+                 Severity="{x:Bind c:Show.Severity(_model.Notice.Tone), Mode=OneWay}"
+                 Margin="0,0,0,12">
+          <InfoBar.ActionButton>
+            <Button Content="{x:Bind _model.Notice.ButtonText, Mode=OneWay}" Click="OnNotice"/>
+          </InfoBar.ActionButton>
+        </InfoBar>
 
-        <DockPanel LastChildFill="False" Margin="0,4,0,0">
-          <Grid>
-            <TextBox x:Name="Search" Style="{StaticResource Search}" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"/>
-            <TextBlock Text="{x:Static c:Glyphs.Search}" Style="{StaticResource Glyph}" FontSize="14" HorizontalAlignment="Left"
-                       Margin="11,0,0,0" IsHitTestVisible="False" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-            <TextBlock Text="{Binding Source.SearchHint}" VerticalAlignment="Center" Margin="35,0,0,0" IsHitTestVisible="False"
-                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                       Visibility="{Binding SearchText, Converter={StaticResource Hide}}"/>
-          </Grid>
-          <ComboBox ItemsSource="{Binding Orders}" SelectedItem="{Binding Order}" MinWidth="150" Margin="8,0,0,0"
-                    Visibility="{Binding Source.Sorts, Converter={StaticResource Show}}" AutomationProperties.Name="Sort by"/>
-          <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="{x:Static c:Glyphs.Refresh}" Click="OnRefresh"
-                  ToolTip="Refresh (F5)" AutomationProperties.Name="Refresh"/>
-          <Button DockPanel.Dock="Right" Content="{Binding RecommendText}" Margin="0,0,8,0" Click="OnRecommend"
-                  Visibility="{Binding RecommendText, Converter={StaticResource Show}}"/>
-        </DockPanel>
+        <Grid ColumnSpacing="8">
+          <!-- The search box gives way in a narrow window, so that the buttons never do. -->
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="1000*" MaxWidth="260"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <AutoSuggestBox x:Name="Search"
+                          Text="{x:Bind _model.SearchText, Mode=TwoWay}"
+                          PlaceholderText="{x:Bind _model.Source.SearchHint}"
+                          QueryIcon="Find"
+                          AutomationProperties.AutomationId="Search"
+                          AutomationProperties.Name="{x:Bind _model.Source.SearchHint}"/>
+          <ComboBox Grid.Column="1"
+                    x:Name="OrderBox"
+                    MinWidth="150"
+                    SelectionChanged="OnOrder"
+                    Visibility="{x:Bind _model.Source.Sorts}"
+                    AutomationProperties.AutomationId="Order"
+                    AutomationProperties.Name="Sort by"/>
+          <Button Grid.Column="3"
+                  Content="{x:Bind _model.RecommendText, Mode=OneWay}"
+                  Click="OnRecommend"
+                  Visibility="{x:Bind c:Show.Text(_model.RecommendText), Mode=OneWay}"
+                  AutomationProperties.AutomationId="Recommend"/>
+          <Button Grid.Column="4"
+                  Style="{StaticResource SubtleButtonStyle}"
+                  Click="OnRefresh"
+                  ToolTipService.ToolTip="Refresh (F5)"
+                  AutomationProperties.AutomationId="Refresh"
+                  AutomationProperties.Name="Refresh">
+            <FontIcon Glyph="{x:Bind c:Glyphs.Refresh}" FontSize="16"/>
+          </Button>
+        </Grid>
 
-        <ItemsControl ItemsSource="{Binding Groups}" ItemTemplate="{StaticResource GroupCell}" Focusable="False"/>
+        <ItemsRepeater ItemsSource="{x:Bind l:ListPage.Filled(_model.Groups), Mode=OneWay}" ItemTemplate="{StaticResource GroupCell}"/>
 
-        <StackPanel Orientation="Horizontal" Margin="4,24,0,0" Visibility="{Binding WaitingFor, Converter={StaticResource Show}}">
-          <Control Style="{StaticResource Ring}"/>
-          <TextBlock Text="{Binding WaitingFor}" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+        <StackPanel x:Name="Waiting"
+                    x:Load="{x:Bind l:ListPage.IsText(_model.WaitingFor), Mode=OneWay}"
+                    Orientation="Horizontal"
+                    Spacing="12"
+                    Margin="4,24,0,0">
+          <ProgressRing Width="20" Height="20" MinWidth="20" MinHeight="20"/>
+          <TextBlock Text="{x:Bind _model.WaitingFor, Mode=OneWay}"
+                     Style="{StaticResource Muted}"
+                     VerticalAlignment="Center"
+                     AutomationProperties.LiveSetting="Polite"/>
         </StackPanel>
-        <StackPanel Margin="0,64,0,0" HorizontalAlignment="Center" Visibility="{Binding Placeholder, Converter={StaticResource Show}}">
-          <TextBlock Text="{Binding Placeholder.Glyph}" Style="{StaticResource Glyph}" FontSize="32"
-                     Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
-          <TextBlock Text="{Binding Placeholder.Text}" Style="{StaticResource Muted}" Margin="0,12,0,0" TextAlignment="Center"/>
+        <StackPanel x:Name="Nothing"
+                    x:Load="{x:Bind l:ListPage.IsThere(_model.Placeholder), Mode=OneWay, FallbackValue=False}"
+                    Spacing="12"
+                    Margin="0,64,0,0"
+                    HorizontalAlignment="Center">
+          <FontIcon Glyph="{x:Bind _model.Placeholder.Glyph, Mode=OneWay}"
+                    FontSize="32"
+                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"/>
+          <TextBlock Text="{x:Bind _model.Placeholder.Text, Mode=OneWay}" Style="{StaticResource Muted}" TextAlignment="Center"/>
         </StackPanel>
-      </StackPanel>
+        <!-- Room for the bar below, so that it never covers the last row -->
+        <Border Height="64" Visibility="{x:Bind _model.ShowsBar, Mode=OneWay}"/>
+      </c:PageColumn>
     </ScrollViewer>
 
     <!-- What is selected, and the button that changes it -->
-    <Grid VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="24,0,24,20"
-          Visibility="{Binding ShowsBar, Converter={StaticResource Show}}">
-      <Grid.RenderTransform>
-        <TranslateTransform x:Name="Rise"/>
-      </Grid.RenderTransform>
-      <Border Style="{StaticResource Shadow}"/>
-      <Border Padding="20,10,10,10" CornerRadius="8" BorderThickness="1"
-              BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}"
-              Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}">
-        <StackPanel Orientation="Horizontal">
-          <TextBlock Text="{Binding SelectionText}" VerticalAlignment="Center" Margin="0,0,24,0"
-                     AutomationProperties.LiveSetting="Polite"/>
-          <Button Content="Clear" MinWidth="80" Margin="0,0,8,0" Click="OnClear"/>
-          <Button Content="{Binding Source.Verb}" Style="{DynamicResource AccentButtonStyle}" MinWidth="120" Click="OnChange"/>
-        </StackPanel>
-      </Border>
+    <Grid x:Name="Bar"
+          x:Load="{x:Bind _model.ShowsBar, Mode=OneWay}"
+          Style="{StaticResource FloatingSurface}"
+          Margin="24,0,24,20"
+          Padding="20,10,10,10"
+          Translation="0,0,32">
+      <Grid.Transitions>
+        <EntranceThemeTransition FromHorizontalOffset="0" FromVerticalOffset="40"/>
+      </Grid.Transitions>
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <TextBlock Text="{x:Bind _model.SelectionText, Mode=OneWay}"
+                   VerticalAlignment="Center"
+                   Margin="0,0,16,0"
+                   AutomationProperties.LiveSetting="Polite"/>
+        <Button Content="Clear" MinWidth="80" Click="OnClear" AutomationProperties.AutomationId="Clear"/>
+        <Button Content="{x:Bind _model.Source.Verb}"
+                Style="{StaticResource AccentButtonStyle}"
+                MinWidth="120"
+                Click="OnChange"
+                AutomationProperties.AutomationId="Change"/>
+      </StackPanel>
     </Grid>
   </Grid>
 </UserControl>

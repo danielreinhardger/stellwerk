@@ -1,0 +1,188 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- What WinUI has no style for. Everything else on the pages looks the way WinUI draws it. -->
+
+  <!-- In a contrast theme, the accent colour that WinUI has for surfaces is that of the background, so lines need this one. -->
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <StaticResource x:Key="HighlightBrush" ResourceKey="AccentFillColorDefaultBrush"/>
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <StaticResource x:Key="HighlightBrush" ResourceKey="AccentFillColorDefaultBrush"/>
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="HighContrast">
+      <SolidColorBrush x:Key="HighlightBrush" Color="{ThemeResource SystemColorHighlightColor}"/>
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+
+  <!-- Text -->
+  <Style x:Key="PageTitle" TargetType="TextBlock" BasedOn="{StaticResource TitleTextBlockStyle}">
+    <Setter Property="AutomationProperties.HeadingLevel" Value="Level1"/>
+  </Style>
+  <Style x:Key="Section" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+    <Setter Property="Margin" Value="1,24,0,8"/>
+    <Setter Property="AutomationProperties.HeadingLevel" Value="Level2"/>
+  </Style>
+  <Style x:Key="Muted" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+    <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
+  </Style>
+  <Style x:Key="Caption" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+    <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
+  </Style>
+
+  <!-- Text and symbols in the colour of a Tone. Show.cs picks one of these by its name. -->
+  <Style x:Key="TextNone" TargetType="TextBlock" BasedOn="{StaticResource Caption}"/>
+  <Style x:Key="TextGood" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+    <Setter Property="Foreground" Value="{ThemeResource SystemFillColorSuccessBrush}"/>
+  </Style>
+  <Style x:Key="TextWarn" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+    <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCautionBrush}"/>
+  </Style>
+  <Style x:Key="TextBad" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+    <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}"/>
+  </Style>
+  <Style x:Key="SymbolNone" TargetType="FontIcon">
+    <Setter Property="FontSize" Value="20"/>
+  </Style>
+  <Style x:Key="SymbolGood" TargetType="FontIcon" BasedOn="{StaticResource SymbolNone}">
+    <Setter Property="Foreground" Value="{ThemeResource SystemFillColorSuccessBrush}"/>
+  </Style>
+  <Style x:Key="SymbolWarn" TargetType="FontIcon" BasedOn="{StaticResource SymbolNone}">
+    <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCautionBrush}"/>
+  </Style>
+  <Style x:Key="SymbolBad" TargetType="FontIcon" BasedOn="{StaticResource SymbolNone}">
+    <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}"/>
+  </Style>
+
+  <!-- Small label on a coloured ground -->
+  <Style x:Key="PillNone" TargetType="Border">
+    <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}"/>
+    <Setter Property="Padding" Value="8,3,8,4"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="Background" Value="{ThemeResource SystemFillColorNeutralBackgroundBrush}"/>
+  </Style>
+  <Style x:Key="PillGood" TargetType="Border" BasedOn="{StaticResource PillNone}">
+    <Setter Property="Background" Value="{ThemeResource SystemFillColorSuccessBackgroundBrush}"/>
+  </Style>
+  <Style x:Key="PillWarn" TargetType="Border" BasedOn="{StaticResource PillNone}">
+    <Setter Property="Background" Value="{ThemeResource SystemFillColorCautionBackgroundBrush}"/>
+  </Style>
+  <Style x:Key="PillBad" TargetType="Border" BasedOn="{StaticResource PillNone}">
+    <Setter Property="Background" Value="{ThemeResource SystemFillColorCriticalBackgroundBrush}"/>
+  </Style>
+
+  <!-- Surfaces -->
+  <Style x:Key="CardSurface" TargetType="Grid">
+    <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}"/>
+    <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}"/>
+  </Style>
+  <Style x:Key="MarkedSurface" TargetType="Grid" BasedOn="{StaticResource CardSurface}">
+    <Setter Property="BorderBrush" Value="{ThemeResource HighlightBrush}"/>
+  </Style>
+  <Style x:Key="FloatingSurface" TargetType="Grid">
+    <Setter Property="Background" Value="{ThemeResource AcrylicInAppFillColorDefaultBrush}"/>
+    <Setter Property="BorderBrush" Value="{ThemeResource SurfaceStrokeColorFlyoutBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}"/>
+    <Setter Property="HorizontalAlignment" Value="Center"/>
+    <Setter Property="VerticalAlignment" Value="Bottom"/>
+    <Setter Property="Shadow">
+      <Setter.Value>
+        <ThemeShadow/>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <StackLayout x:Key="Rows" Spacing="4"/>
+
+  <!-- Entries that need no attention, folded away -->
+  <Style x:Key="Group" TargetType="Expander">
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="Padding" Value="8"/>
+  </Style>
+
+  <!-- On a card, On or Off stands to the left of the switch, as in Windows Settings. The switch tells screen readers itself. -->
+  <Style x:Key="SwitchState" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="AutomationProperties.AccessibilityView" Value="Raw"/>
+  </Style>
+  <x:Double x:Key="ToggleSwitchThemeMinWidth">0</x:Double>
+  <Style x:Key="CardSwitch" TargetType="ToggleSwitch">
+    <Setter Property="Margin" Value="0,0,-12,0"/>
+    <Setter Property="OnContent" Value=""/>
+    <Setter Property="OffContent" Value=""/>
+  </Style>
+
+  <!-- A card that does something as a whole. The card itself draws the frame. -->
+  <Style x:Key="CardButton" TargetType="Button" BasedOn="{StaticResource SubtleButtonStyle}">
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+  </Style>
+
+  <!-- Arrow that opens the details of a card -->
+  <Style x:Key="Chevron" TargetType="ToggleButton">
+    <Setter Property="Width" Value="36"/>
+    <Setter Property="Height" Value="32"/>
+    <Setter Property="UseSystemFocusVisuals" Value="True"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ToggleButton">
+          <Grid x:Name="Surface" Background="Transparent" CornerRadius="{ThemeResource ControlCornerRadius}">
+            <Grid.BackgroundTransition>
+              <BrushTransition Duration="0:0:0.083"/>
+            </Grid.BackgroundTransition>
+            <FontIcon Glyph="&#xE70D;" FontSize="12" RenderTransformOrigin="0.5,0.5">
+              <FontIcon.RenderTransform>
+                <RotateTransform x:Name="Turn"/>
+              </FontIcon.RenderTransform>
+            </FontIcon>
+            <VisualStateManager.VisualStateGroups>
+              <VisualStateGroup x:Name="CommonStates">
+                <VisualStateGroup.Transitions>
+                  <VisualTransition GeneratedDuration="0:0:0.15"/>
+                </VisualStateGroup.Transitions>
+                <VisualState x:Name="Normal"/>
+                <VisualState x:Name="PointerOver">
+                  <VisualState.Setters>
+                    <Setter Target="Surface.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}"/>
+                  </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Pressed">
+                  <VisualState.Setters>
+                    <Setter Target="Surface.Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}"/>
+                  </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Checked">
+                  <Storyboard>
+                    <DoubleAnimation Storyboard.TargetName="Turn" Storyboard.TargetProperty="Angle" To="180" Duration="0"/>
+                  </Storyboard>
+                </VisualState>
+                <VisualState x:Name="CheckedPointerOver">
+                  <VisualState.Setters>
+                    <Setter Target="Surface.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}"/>
+                  </VisualState.Setters>
+                  <Storyboard>
+                    <DoubleAnimation Storyboard.TargetName="Turn" Storyboard.TargetProperty="Angle" To="180" Duration="0"/>
+                  </Storyboard>
+                </VisualState>
+                <VisualState x:Name="CheckedPressed">
+                  <VisualState.Setters>
+                    <Setter Target="Surface.Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}"/>
+                  </VisualState.Setters>
+                  <Storyboard>
+                    <DoubleAnimation Storyboard.TargetName="Turn" Storyboard.TargetProperty="Angle" To="180" Duration="0"/>
+                  </Storyboard>
+                </VisualState>
+              </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+</ResourceDictionary>

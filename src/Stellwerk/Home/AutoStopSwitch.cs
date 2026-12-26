@@ -6,7 +6,7 @@ using Stellwerk.Shell;
 namespace Stellwerk.Home;
 
 /// <summary>The switch for automatic stopping of unused services.</summary>
-public sealed class AutoStopSwitch(Worker worker) : TaskSwitch(worker)
+public sealed partial class AutoStopSwitch(Worker worker) : TaskSwitch(worker)
 {
     protected override ChangeSet PlanFor(bool on) => Plan(on);
 

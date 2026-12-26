@@ -75,8 +75,9 @@ public static partial class CleanEnvironment
     }
 
     /// <summary>
-    /// The first variable of this user that makes .NET load a foreign file, or null. .NET reads them before a program can do anything
-    /// about it, so all that is left is not to ask for administrator rights while there is one.
+    /// The first variable of this user that makes .NET load a foreign file, or null. A program for the normal .NET cannot do anything about
+    /// it, because .NET reads them first. The native Stellwerk only knows the last one, and the helper empties its variables before that
+    /// one counts. That depends on what .NET does when, so Stellwerk also does not ask for administrator rights while there is one.
     /// </summary>
     public static string? Intruder()
     {
@@ -93,7 +94,8 @@ public static partial class CleanEnvironment
 
     [GeneratedRegex("^(OS|PROCESSOR_.+|NUMBER_OF_PROCESSORS|FIRMWARE_TYPE)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Hardware();
-    [GeneratedRegex("^(COR|CORECLR|DOTNET|COMPlus)_(.*PROFIL.*|STARTUP_HOOKS|ADDITIONAL_DEPS|SHARED_STORE|GCName|GCPath)$",
+    [GeneratedRegex("^(COR|CORECLR|DOTNET|COMPlus)_(.*PROFIL.*|STARTUP_HOOKS|ADDITIONAL_DEPS|SHARED_STORE|GCName|GCPath"
+        + "|SYSTEM_GLOBALIZATION_APPLOCALICU)$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LoadsFiles();
 }

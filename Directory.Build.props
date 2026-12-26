@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <!-- Without a version of Windows. With one, the build adds a library by Microsoft that takes 27 MB. -->
+    <!-- The library needs no version of Windows. The window does, and says so itself. -->
     <TargetFramework>net11.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -8,7 +8,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- News about a package must not break a build that worked yesterday. -->
     <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <Authors>danielreinhardger</Authors>
     <Copyright>Copyright (c) 2026 danielreinhardger</Copyright>
     <RepositoryUrl>https://github.com/danielreinhardger/stellwerk</RepositoryUrl>

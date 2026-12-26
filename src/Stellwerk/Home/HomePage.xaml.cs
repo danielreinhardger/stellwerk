@@ -1,51 +1,46 @@
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
-using System.Windows.Threading;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Stellwerk.Common;
 
 namespace Stellwerk.Home;
 
-public partial class HomePage : UserControl
+public sealed partial class HomePage : UserControl
 {
     static readonly TimeSpan BetweenLooks = TimeSpan.FromSeconds(3);
-    const double NarrowBelow = 800;
 
     readonly HomeModel _model;
     readonly DispatcherTimer _timer = new() { Interval = BetweenLooks };
-    UniformGrid? _tiles;
 
     public HomePage(HomeModel model)
     {
+        _model = model;
         InitializeComponent();
-        DataContext = _model = model;
         _timer.Tick += OnTick;
-        IsVisibleChanged += (_, _) => FollowVisibility();
-        SizeChanged += (_, _) => ArrangeTiles();
+        Loaded += (_, _) => _timer.Start();
+        Unloaded += (_, _) =>
+        {
+            if (IsLoaded) return;       // this comes late when someone is back already
+            _timer.Stop();
+            model.Leave();
+        };
     }
 
-    async void OnTick(object? sender, EventArgs e)
+    /// <summary>Not while the window is minimised.</summary>
+    async void OnTick(object? sender, object e)
     {
-        if (Window.GetWindow(this) is { WindowState: not WindowState.Minimized }) await _model.RefreshAsync();
+        if (XamlRoot is { IsHostVisible: true }) await _model.RefreshAsync();
     }
 
-    void FollowVisibility()
-    {
-        _timer.IsEnabled = IsVisible;
-        if (!IsVisible) _model.Leave();
-    }
+    /// <summary>Four in a row or two by two, but never three and one.</summary>
+    void OnTilesResized(object sender, SizeChangedEventArgs e) =>
+        TileGrid.MaximumRowsOrColumns = e.NewSize.Width < 4 * TileGrid.MinItemWidth + 3 * TileGrid.MinColumnSpacing ? 2 : 4;
 
-    void OnTilesLoaded(object sender, RoutedEventArgs e)
-    {
-        _tiles = (UniformGrid)sender;
-        ArrangeTiles();
-    }
+    internal static GridLength Part(double share) => new(share, GridUnitType.Star);
+    internal static GridLength Rest(double share) => new(1 - share, GridUnitType.Star);
+    internal static string NameOfStop(string title) => $"Stop {title}";
+    internal static bool IsLooking(string glyph) => glyph == "";
 
-    void ArrangeTiles()
-    {
-        if (_tiles is not null) _tiles.Columns = ActualWidth < NarrowBelow ? 2 : 4;
-    }
-
-    async void OnStop(object sender, RoutedEventArgs e) => await _model.StopAsync((RunningRow)((FrameworkElement)sender).DataContext);
+    async void OnStop(object sender, RoutedEventArgs e) => await _model.StopAsync(sender.Entry<RunningRow>());
     async void OnStopAll(object sender, RoutedEventArgs e) => await _model.StopAllAsync();
-    void OnHint(object sender, RoutedEventArgs e) => ((Hint)((FrameworkElement)sender).DataContext).Open();
+    void OnHint(object sender, RoutedEventArgs e) => sender.Entry<Hint>().Open();
 }

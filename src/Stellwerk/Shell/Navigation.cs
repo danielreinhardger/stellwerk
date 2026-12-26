@@ -1,4 +1,4 @@
-using System.Windows.Controls;
+using Microsoft.UI.Xaml.Controls;
 using Stellwerk.Common;
 
 namespace Stellwerk.Shell;
@@ -26,11 +26,15 @@ public interface INavigator
     void SetBadge(PageId page, string text);
 }
 
-public sealed record PageView(IPage Model, UserControl View);
+public sealed class PageView(IPage model, UserControl view)
+{
+    public IPage Model => model;
+    public UserControl View => view;
+}
 
 /// <summary>One entry of the menu. The page behind it is only made when someone goes there.</summary>
 /// <param name="loadsOnce">For pages that take a while: they load at the first visit and then only on request.</param>
-public sealed class NavItem(PageId id, string title, string glyph, Func<PageView> create, bool loadsOnce = false) : Observable
+public sealed partial class NavItem(PageId id, string title, string glyph, Func<PageView> create, bool loadsOnce = false) : Observable
 {
     readonly Lazy<PageView> _page = new(create);
     string _badge = "";
@@ -53,7 +57,7 @@ public sealed class NavItem(PageId id, string title, string glyph, Func<PageView
     public override string ToString() => title;
 }
 
-public sealed class Navigation : Observable, INavigator
+public sealed partial class Navigation : Observable, INavigator
 {
     NavItem? _selected;
 

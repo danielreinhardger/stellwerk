@@ -47,13 +47,12 @@ public sealed class ServiceList(Journal journal, ServiceDetails details, bool is
     internal Row RowOf(ServiceRule rule, ServiceInfo service, bool wasChangedBack)
     {
         var isSet = service.Start == rule.Target;
-        return new()
+        return new(isSet ? AlreadySet : wasChangedBack ? ChangedBack : Open)
         {
             Title = service.Display,
             Detail = rule.For is null ? "You lose: " + rule.Lose : $"{rule.For} {rule.Back}",
             Glyph = rule.Glyph is null ? Glyphs.Services : Glyphs.FromCode(rule.Glyph),
             Picture = Icons.For(ServiceReport.PictureOf(rule.Name)),
-            Group = isSet ? AlreadySet : wasChangedBack ? ChangedBack : Open,
             State = isSet ? service.Start : $"{service.Start} → {rule.Target}",
             Tone = isSet ? Tone.Good : wasChangedBack ? Tone.Warn : Tone.None,
             Meta = isSet && service.Running ? "Running" : "",
@@ -64,26 +63,24 @@ public sealed class ServiceList(Journal journal, ServiceDetails details, bool is
     }
 
     /// <summary>A service that is not on the list, so Stellwerk cannot say what someone would lose.</summary>
-    internal Row RowOf(ServiceInfo service) => new()
+    internal Row RowOf(ServiceInfo service) => new(OtherVendors)
     {
         Title = service.Display.Replace($" ({service.Name})", ""),
         Detail = $"From {service.Company ?? "an unknown vendor"}. "
             + "As Manual it only starts when a program asks for it. Leave it if it protects, backs up, encrypts or cools this PC.",
         Glyph = Glyphs.Services,
         Picture = Icons.ForFile(WindowsServices.FileOf(service.Name)),
-        Group = OtherVendors,
         State = $"{service.Start} → {StartType.Manual}",
         Change = () => ServiceOperation.Plan(service.Name, StartType.Manual),
         Details = new(() => details.Of(service.Name)),
     };
 
-    internal Row RowOf(KeepRule rule, ServiceInfo service) => new()
+    internal Row RowOf(KeepRule rule, ServiceInfo service) => new(LeftAlone)
     {
         Title = service.Display,
         Detail = rule.Why,
         Glyph = Glyphs.Lock,
         Picture = Icons.For(ServiceReport.PictureOf(rule.Name)),
-        Group = LeftAlone,
         State = service.Start,
         Details = new(() => details.Of(rule.Name)),
     };

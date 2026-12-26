@@ -19,23 +19,15 @@ public partial class InstallerTests
         Assert.Equal([StopRequest.SetupSwitch, Removal.Switch, Removal.AskSwitch, ""],
             ExeCommand().Matches(Package).Select(m => m.Groups[1].Value));
 
-    /// <summary>Without .NET the app could only show a message, and during the installation nobody would see that.</summary>
+    /// <summary>The offer names a version, and winget has one package for each major version of the runtime.</summary>
     [Fact]
-    public void The_installer_asks_for_the_version_of_NET_that_the_app_needs()
+    public void The_app_offers_the_version_of_the_runtime_that_it_needs()
     {
-        var version = Environment.Version.Major;
-        Assert.Contains($"<TargetFramework>net{version}.0-windows</TargetFramework>", SourceTree.Read("Directory.Build.props"));
-        Assert.Contains($"MinVersion=\"{version}.0.0.0\" MaxVersion=\"{version}.65535.65535.65535\"", Package);
-        Assert.Contains($"Microsoft.DotNet.DesktopRuntime.{version} ", SourceTree.Read("installer/DotNet.wxs"));
-    }
-
-    /// <summary>With only a name, Windows would first look in the folder of the download, where anything can lie.</summary>
-    [Fact]
-    public void Programs_are_started_with_their_full_path()
-    {
-        var command = SourceTree.Read("installer/DotNet.wxs");
-        Assert.Contains(@"&quot;[LocalAppDataFolder]Microsoft\WindowsApps\winget.exe&quot; install", command);
-        Assert.Contains("&quot;[System64Folder]msiexec.exe&quot; /i", command);
+        var version = Regex.Match(SourceTree.Read("src/Stellwerk/Stellwerk.csproj"),
+            "Microsoft\\.WindowsAppSDK\\.Runtime\" Version=\"((\\d+)\\.\\d+)");
+        var offer = SourceTree.Read("src/Stellwerk/Shell/AppRuntime.cs");
+        Assert.Contains($"Windows App Runtime {version.Groups[1].Value} for", offer);
+        Assert.Contains($"\"Microsoft.WindowsAppRuntime.{version.Groups[2].Value}\"", offer);
     }
 
     /// <summary>What the build and the tests bring along must never get the right to change a release.</summary>

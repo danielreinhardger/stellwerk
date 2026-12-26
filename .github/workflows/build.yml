@@ -18,3 +18,5 @@ jobs:
           dotnet-version: 11.0.x
       - run: dotnet build tests/Stellwerk.Tests -c Release
       - run: dotnet test tests/Stellwerk.Tests -c Release --no-build
+      # Some problems only show up when the native program is made.
+      - run: dotnet publish src/Stellwerk -c Release

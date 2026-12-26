@@ -95,6 +95,53 @@ public partial class SourceRules
         AssertNone(tooLong);
     }
 
+    /// <summary>
+    /// The native program cannot hand every kind of list to the window, and the compiler does not say so here (Stellwerk.csproj). A list
+    /// therefore goes through Show.List, or it is an ObservableCollection that Show.cs names.
+    /// </summary>
+    [Fact]
+    public void Every_list_reaches_the_window_in_a_form_it_understands()
+    {
+        var known = NamedList().Matches(SourceTree.Read("src/Stellwerk/Common/Show.cs")).Select(m => m.Groups[1].Value).ToHashSet();
+        var named = SourceTree.Lines("src/Stellwerk", ".cs")
+            .Select(line => ListProperty().Match(line.Text))
+            .Where(m => m.Success && known.Contains(m.Groups[1].Value))
+            .Select(m => m.Groups[2].Value)
+            .ToHashSet();
+        var broken =
+            from line in SourceTree.Lines("src/Stellwerk", ".xaml", ".cs")
+            where ListGoesToWindow().Match(line.Text) is { Success: true } m
+                && !m.Groups[1].Value.Contains("Show.List(")
+                && !m.Groups[1].Value.Contains("ListPage.Filled(")      // which calls Show.List
+                && !named.Contains(LastName().Match(m.Groups[1].Value).Value)
+            select line.ToString();
+        AssertNone(broken);
+        Assert.NotEmpty(named);
+    }
+
+    [GeneratedRegex(@"typeof\(ObservableCollection<(\w+)>\)")] private static partial Regex NamedList();
+    [GeneratedRegex(@"ObservableCollection<(\w+)> (\w+) \{ get; \} = \[\]")] private static partial Regex ListProperty();
+    [GeneratedRegex(@"ItemsSource\s*=\s*(?:""\{x:Bind )?([^,}"";]+(?:\([^""]*\))?)")] private static partial Regex ListGoesToWindow();
+    [GeneratedRegex(@"\w+$")] private static partial Regex LastName();
+
+    /// <summary>
+    /// When a value becomes null, the compiler for pages leaves out the function that should hear about it, and says nothing. A row that is
+    /// used again for an app without a picture then keeps the picture of another one. With a FallbackValue it works.
+    /// </summary>
+    [Fact]
+    public void Functions_that_expect_null_have_a_fallback()
+    {
+        var broken =
+            from line in SourceTree.Lines("src/Stellwerk", ".xaml")
+            from Match call in CallWithNull().Matches(line.Text)
+            where call.Value.Contains("Mode=OneWay") && !call.Value.Contains("FallbackValue=")
+            select line.ToString();
+        AssertNone(broken);
+    }
+
+    [GeneratedRegex(@"\{x:Bind \w+:\w+\.(IsThere|Thing|NoThing|Image|List|HasDetails|BelowTitle)\([^)]*\)[^{}]*(\{x:Null\})?\}")]
+    private static partial Regex CallWithNull();
+
     /// <summary>Assert.Empty shortens long texts, and here the file and the line are what matters.</summary>
     static void AssertNone(IEnumerable<string> problems)
     {

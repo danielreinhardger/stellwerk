@@ -12,16 +12,18 @@ limits listed [below](#what-undo-can-and-cannot-do).
 ## Install
 
 Download **[Stellwerk.msi](https://github.com/danielreinhardger/stellwerk/releases/latest/download/Stellwerk.msi)** and open it. You need
-Windows 11, version 22H2 or newer, on a PC with an Intel or AMD processor. The file is less than 1 MB, because it does not bring .NET along:
-if the .NET 11 Desktop Runtime is missing, the setup offers to get it from Microsoft. A newer version replaces the old one.
+Windows 11, version 22H2 or newer, on a PC with an Intel or AMD processor. The file is about 5 MB and .NET is not needed. The window is drawn by
+the Windows App Runtime from Microsoft, which apps share. If it is missing, Stellwerk offers to get it. A newer version replaces
+the old one.
 
 Stellwerk is not signed, because a certificate costs money. So Windows says that it does not know the app. Choose **More info** and then
 **Run anyway**. On PCs where Smart App Control is on, it may be blocked.
 
 To remove it, open **Settings > Apps > Installed apps**. Undo your changes first, because only Stellwerk can do that. It reminds you.
 
-**From the source:** with [PowerShell 7](https://aka.ms/powershell) and the [.NET 11 SDK](https://dotnet.microsoft.com/download) installed,
-this builds and installs it without the .msi file. `Install.ps1 -Uninstall` removes it again.
+**From the source:** this builds and installs it without the .msi file. You need [PowerShell 7](https://aka.ms/powershell), the
+[.NET 11 SDK](https://dotnet.microsoft.com/download) and "Desktop development with C++" of the
+[Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/). `Install.ps1 -Uninstall` removes it again.
 
 ```powershell
 git clone https://github.com/danielreinhardger/stellwerk
@@ -67,7 +69,8 @@ If two changes touched the same thing, the newer one has to be undone first.
 On a PC that a company or school manages, Stellwerk recommends nothing and says so. By updating or reinstalling a program you accept its
 licence terms.
 
-Stellwerk sends no usage data. It contacts GitHub for noid-privacy, and winget and Windows Update for updates.
+Stellwerk sends no usage data. It contacts GitHub for noid-privacy, and winget and Windows Update for updates. The Windows App Runtime is
+Microsoft's, whose [terms](licenses/WindowsAppSDK.txt) allow it to collect data about its use.
 
 [docs/how-it-works.md](docs/how-it-works.md) explains how it decides that nobody uses something, how approval works, and more.
 
@@ -79,7 +82,9 @@ dotnet test tests/Stellwerk.Tests
 
 [docs/architecture.md](docs/architecture.md) explains how the program is built, which rules it follows and how to split work on it.
 
-`Stellwerk.exe --screenshots <folder> [Light|Dark] [width height]` saves a picture of every page without changing anything. Set
+`dotnet publish src/Stellwerk -c Release` makes the native program. `dotnet build` is quicker while you work on it, but the result needs .NET.
+
+`Stellwerk.exe --screenshots <folder> [Light|Dark|HighContrast] [width height]` saves a picture of every page without changing anything. Set
 `STELLWERK_DATA` to use a separate data folder, and `STELLWERK_WINGET` to run a stand-in instead of winget.
 
 Found a way to misuse it? Please read [SECURITY.md](SECURITY.md) first.

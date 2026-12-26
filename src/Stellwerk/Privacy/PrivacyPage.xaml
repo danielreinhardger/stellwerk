@@ -1,62 +1,76 @@
 <UserControl x:Class="Stellwerk.Privacy.PrivacyPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:c="clr-namespace:Stellwerk.Common"
-             xmlns:p="clr-namespace:Stellwerk.Privacy"
-             xmlns:core="clr-namespace:Stellwerk.Core.Privacy;assembly=Stellwerk.Core">
+             xmlns:c="using:Stellwerk.Common"
+             xmlns:p="using:Stellwerk.Privacy"
+             IsTabStop="False">
   <UserControl.Resources>
-    <DataTemplate DataType="{x:Type p:PrivacyModule}">
-      <Border Style="{StaticResource HoverCard}" MouseLeftButtonUp="OnModuleClick">
-        <DockPanel>
-          <TextBlock Text="{Binding Glyph}" Style="{StaticResource Glyph}" FontSize="20" Width="32" Margin="0,0,16,0"/>
-          <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding IsSelected}" VerticalAlignment="Center"
-                    Margin="16,0,0,0" AutomationProperties.Name="{Binding Title}"/>
-          <StackPanel VerticalAlignment="Center">
-            <TextBlock Text="{Binding Title}"/>
-            <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}"/>
-          </StackPanel>
-        </DockPanel>
-      </Border>
+    <DataTemplate x:Key="ModuleCell" x:DataType="p:PrivacyModule">
+      <c:Card Glyph="{x:Bind Glyph}" Title="{x:Bind Title}" Detail="{x:Bind Detail}" Tag="{x:Bind}" Pressed="OnModulePressed">
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <TextBlock Text="{x:Bind c:Show.OnOff(IsSelected), Mode=OneWay}" Style="{StaticResource SwitchState}"/>
+          <ToggleSwitch IsOn="{x:Bind IsSelected, Mode=TwoWay}"
+                        Style="{StaticResource CardSwitch}"
+                        AutomationProperties.Name="{x:Bind Title}"/>
+        </StackPanel>
+      </c:Card>
     </DataTemplate>
   </UserControl.Resources>
 
-  <ScrollViewer VerticalScrollBarVisibility="Auto">
-    <StackPanel Margin="36,28,36,96" MaxWidth="1000">
-      <TextBlock Text="Privacy" Style="{StaticResource Title}"/>
-      <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,16">
-        Runs the official noid-privacy release. It backs up every setting before changing it, and undo restores that backup.
-      </TextBlock>
-      <c:SettingsCard Glyph="{x:Static c:Glyphs.Heart}" Title="noid-privacy by NexusOne23"
-                      Detail="All the protection on this page is their work, free and open source (GPL 3.0). Stellwerk only starts it.">
-        <Button Content="View on GitHub" MinWidth="110" Click="OnCredit"/>
-      </c:SettingsCard>
-      <c:SettingsCard Glyph="{x:Static c:Glyphs.Warning}" Title="An organisation manages this PC"
-                      Detail="Better leave this page to its administrators. What is changed here can break its rules or lock you out."
-                      Visibility="{Binding IsManaged, Converter={StaticResource Show}}"/>
-      <c:SettingsCard Glyph="{x:Static c:Glyphs.Shield}" Title="Current protection" Detail="{Binding Protection}">
-        <Button Content="Check now" MinWidth="110" IsEnabled="{Binding CanCheck}" Click="OnCheck"/>
-      </c:SettingsCard>
+  <ScrollViewer>
+    <c:PageColumn>
+      <TextBlock Text="Privacy" Style="{StaticResource PageTitle}"/>
+      <TextBlock Text="Runs the official noid-privacy release. It backs up every setting before changing it, and undo restores that backup."
+                 Style="{StaticResource Muted}"
+                 Margin="0,4,0,16"/>
+      <InfoBar IsOpen="{x:Bind _model.IsManaged}"
+               IsClosable="False"
+               Severity="Warning"
+               Title="An organisation manages this PC"
+               Message="Better leave this page to its administrators. What is changed here can break its rules or lock you out."
+               Margin="0,0,0,12"/>
+      <StackPanel Spacing="4">
+        <c:Card Glyph="{x:Bind c:Glyphs.Heart}"
+                Title="noid-privacy by NexusOne23"
+                Detail="All the protection on this page is their work, free and open source (GPL 3.0). Stellwerk only starts it.">
+          <Button Content="View on GitHub" MinWidth="120" Click="OnCredit"/>
+        </c:Card>
+        <c:Card Glyph="{x:Bind c:Glyphs.Shield}" Title="Current protection" Detail="{x:Bind _model.Protection, Mode=OneWay}">
+          <Button Content="Check now" MinWidth="120" IsEnabled="{x:Bind _model.CanCheck, Mode=OneWay}" Click="OnCheck"/>
+        </c:Card>
+      </StackPanel>
 
       <TextBlock Text="What to protect" Style="{StaticResource Section}"/>
-      <ItemsControl ItemsSource="{Binding Modules}" Focusable="False"/>
+      <ItemsRepeater ItemsSource="{x:Bind c:Show.List(_model.Modules)}"
+                     ItemTemplate="{StaticResource ModuleCell}"
+                     Layout="{StaticResource Rows}"/>
 
       <TextBlock Text="How strict" Style="{StaticResource Section}"/>
-      <c:SettingsCard Glyph="{x:Static c:Glyphs.Levels}" Title="Privacy level"
-                      Detail="Paranoid can stop the camera and microphone from working.">
-        <ComboBox Width="200" ItemsSource="{x:Static core:Noid.PrivacyModes}" SelectedItem="{Binding PrivacyLevel}"
-                  AutomationProperties.Name="Privacy level"/>
-      </c:SettingsCard>
-      <c:SettingsCard Glyph="{x:Static c:Glyphs.Globe}" Title="DNS provider"
-                      Detail="Only used with Encrypted DNS. KEEP leaves yours unchanged.">
-        <ComboBox Width="200" ItemsSource="{x:Static core:Noid.DnsProviders}" SelectedItem="{Binding DnsProvider}"
-                  AutomationProperties.Name="DNS provider"/>
-      </c:SettingsCard>
-
-      <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
-        <Button Content="Apply" Style="{DynamicResource AccentButtonStyle}" MinWidth="120" IsEnabled="{Binding CanStart}" Click="OnApply"/>
-        <Button Content="Preview without changes" Margin="8,0,0,0" IsEnabled="{Binding CanStart}" Click="OnPreview"/>
+      <StackPanel Spacing="4">
+        <c:Card Glyph="{x:Bind c:Glyphs.Levels}"
+                Title="Privacy level"
+                Detail="Paranoid can stop the camera and microphone from working.">
+          <ComboBox x:Name="Level" Width="200" SelectionChanged="OnLevel" AutomationProperties.Name="Privacy level"/>
+        </c:Card>
+        <c:Card Glyph="{x:Bind c:Glyphs.Globe}"
+                Title="DNS provider"
+                Detail="Only used with Encrypted DNS. KEEP leaves yours unchanged.">
+          <ComboBox x:Name="Dns" Width="200" SelectionChanged="OnDns" AutomationProperties.Name="DNS provider"/>
+        </c:Card>
       </StackPanel>
-      <TextBlock Text="{Binding OtherCopies}" Style="{StaticResource Caption}" Margin="0,24,0,0"/>
-    </StackPanel>
+
+      <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,20,0,0">
+        <Button Content="Apply"
+                Style="{StaticResource AccentButtonStyle}"
+                MinWidth="120"
+                IsEnabled="{x:Bind _model.CanStart, Mode=OneWay}"
+                Click="OnApply"/>
+        <Button Content="Preview without changes" IsEnabled="{x:Bind _model.CanStart, Mode=OneWay}" Click="OnPreview"/>
+      </StackPanel>
+      <TextBlock Text="{x:Bind _model.OtherCopies}"
+                 Style="{StaticResource Caption}"
+                 Margin="0,24,0,0"
+                 Visibility="{x:Bind c:Show.Text(_model.OtherCopies)}"/>
+    </c:PageColumn>
   </ScrollViewer>
 </UserControl>

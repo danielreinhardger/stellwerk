@@ -6,12 +6,16 @@ using Stellwerk.Shell;
 namespace Stellwerk.Lists;
 
 /// <summary>Shown where the rows would be, when there are none to show.</summary>
-public sealed record Placeholder(string Glyph, string Text);
+public sealed record Placeholder(string Glyph, string Text)
+{
+    public string Glyph { get; } = Glyph;
+    public string Text { get; } = Text;
+}
 
 /// <summary>
 /// A page with a list: search, order, groups, selection, and changing what is selected. The rows come from its <see cref="ListSource"/>.
 /// </summary>
-public sealed class ListModel : Observable, IPage, IListSink
+public sealed partial class ListModel : Observable, IPage, IListSink
 {
     readonly Worker _worker;
     readonly MessageBar _messages;
@@ -41,8 +45,6 @@ public sealed class ListModel : Observable, IPage, IListSink
     /// </summary>
     public IReadOnlyList<GroupView> Groups { get => _groups; private set => Set(ref _groups, value); }
     public IReadOnlyList<RowOrder> Orders => RowOrder.All;
-    /// <summary>Nothing is being changed, so rows can be selected.</summary>
-    public bool IsIdle => _worker.IsIdle;
 
     public Notice? Notice { get => _notice; private set => Set(ref _notice, value); }
     public Placeholder? Placeholder { get => _placeholder; private set => Set(ref _placeholder, value); }
@@ -71,7 +73,8 @@ public sealed class ListModel : Observable, IPage, IListSink
         set
         {
             _isVisible = value;
-            _messages.IsRaised = value && ShowsBar;
+            // Not when it goes: the page that takes its place may have said so before.
+            if (value) _messages.IsRaised = ShowsBar;
         }
     }
 
@@ -130,6 +133,7 @@ public sealed class ListModel : Observable, IPage, IListSink
         foreach (var row in rows)
         {
             row.PropertyChanged += OnRowChanged;
+            row.IsFree = _worker.IsIdle;
             row.Problem = _problems.GetValueOrDefault(row.Title) is { Length: > 0 } reason ? "Did not work last time. " + reason : "";
         }
         _parts[part] = rows;
@@ -163,7 +167,7 @@ public sealed class ListModel : Observable, IPage, IListSink
     void OnWorkerChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName != nameof(Worker.IsIdle)) return;
-        Raise(nameof(IsIdle));
+        foreach (var row in Rows) row.IsFree = _worker.IsIdle;
         ShowSelection();
     }
 
@@ -177,13 +181,13 @@ public sealed class ListModel : Observable, IPage, IListSink
             1 => "Select the recommended one",
             var several => $"Select {several} recommended",
         };
-        ShowsBar = selected > 0 && IsIdle;
+        ShowsBar = selected > 0 && _worker.IsIdle;
     }
 
     /// <summary>Selects a row, or takes it out of the selection.</summary>
     public void Toggle(Row row)
     {
-        if (IsIdle && row.CanSelect && row.Phase == Phase.None) row.IsSelected = !row.IsSelected;
+        if (row.IsFree && row.CanSelect && row.Phase == Phase.None) row.IsSelected = !row.IsSelected;
     }
 
     public void SelectRecommended()

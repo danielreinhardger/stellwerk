@@ -1,27 +1,30 @@
-using System.Collections.Specialized;
-using System.Windows;
-using System.Windows.Controls;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 
 namespace Stellwerk.Shell;
 
-/// <summary>
-/// The message at the bottom of the window, with the log below "Details". Its DataContext is the <see cref="ShellModel"/>.
-/// </summary>
-public partial class MessageBarView : Grid
+/// <summary>The message at the bottom of the window, with the log below "Details".</summary>
+public sealed partial class MessageBarView : UserControl
 {
-    public MessageBarView()
+    public MessageBarView() => InitializeComponent();
+
+    MessageBar? Messages { get; set; }
+    ActivityLog? Log { get; set; }
+
+    public void Follow(ShellModel shell)
     {
-        InitializeComponent();
-        ((INotifyCollectionChanged)LogLines.Items).CollectionChanged += (_, _) => ScrollLogToEnd();
+        (Messages, Log) = (shell.Messages, shell.Log);
+        Bindings.Update();
     }
 
-    MessageBar Messages => ((ShellModel)DataContext).Messages;
+    /// <summary>Above the bar that a list shows at the bottom.</summary>
+    internal static Thickness Place(bool isRaised) => new(24, 0, 24, isRaised ? 88 : 20);
 
-    void ScrollLogToEnd()
+    void OnLogOpened(object sender, RoutedEventArgs e)
     {
-        if (LogLines.IsVisible && LogLines.Items.Count > 0) LogLines.ScrollIntoView(LogLines.Items[^1]);
+        if (Log!.Lines.Count > 0) Lines.ScrollIntoView(Log.Lines[^1]);
     }
 
-    void OnClose(object sender, RoutedEventArgs e) => Messages.IsOpen = false;
-    void OnAction(object sender, RoutedEventArgs e) => Messages.RunAction();
+    void OnClose(InfoBar sender, object e) => Messages!.IsOpen = false;
+    void OnAction(object sender, RoutedEventArgs e) => Messages!.RunAction();
 }

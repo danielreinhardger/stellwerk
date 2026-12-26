@@ -29,9 +29,44 @@ $second = Get-Entry
 Assert "updated to $($second.DisplayVersion), and only one is left" ($second.Count -eq 1 -and $second.DisplayVersion -ne $first.DisplayVersion)
 Assert 'the task is still there' (Get-Task)
 
+# What only runs on the normal .NET in the tests, once with the native program and with administrator rights.
+function Invoke-Plan([string]$direction, $plan) {
+    $file = "$env:RUNNER_TEMP\$([guid]::NewGuid().ToString('N')).json"
+    ConvertTo-Json $plan -Depth 5 | Set-Content $file -Encoding utf8NoBOM
+    $sum = (Get-FileHash $file).Hash
+    $run = Start-Process $app -ArgumentList '--elevated', $direction, "`"$file`"", $sum -Wait -PassThru
+    if ($run.ExitCode) { throw "--elevated $direction ended with $($run.ExitCode)." }
+    (Get-Content "$root\answers\$([IO.Path]::GetFileNameWithoutExtension($file))\result.json" -Raw | ConvertFrom-Json).Items
+}
+$service = 'DiagTrack'
+$before = (Get-Service $service).StartType
+$step = @{ Op = 'service'; Target = $service; Before = "$before"; After = 'Manual' }
+$done = Invoke-Plan Apply @{ Title = 'Trial'; Items = @($step) }
+Assert "a plan sets $service from $before to Manual" ($done.Status -eq 'Done' -and (Get-Service $service).StartType -eq 'Manual')
+$undone = Invoke-Plan Undo @{ Title = 'Trial'; Items = @($step + @{ Status = 'Done' }) }
+Assert 'undo puts it back' ($undone.Status -eq 'Undone' -and (Get-Service $service).StartType -eq $before)
+$refused = Invoke-Plan Apply @{ Title = 'Trial'; Items = @(@{ Op = 'service'; Target = 'RpcSs'; Before = 'Automatic'; After = 'Disabled' }) }
+Assert "a service that Windows needs is refused: $($refused.Message)" ($refused.Status -eq 'Failed' -and (Get-Service RpcSs).StartType -eq 'Automatic')
+# With this variable, .NET would load a file of someone's choice, or end the program when there is none.
+$env:DOTNET_SYSTEM_GLOBALIZATION_APPLOCALICU = 'missing:1'
+try { $done = Invoke-Plan Apply @{ Title = 'Trial'; Items = @($step) } } finally { $env:DOTNET_SYSTEM_GLOBALIZATION_APPLOCALICU = $null }
+Assert 'the part with administrator rights forgets the variables of the user before they count' ($done.Status -eq 'Done')
+Set-Service $service -StartupType $before
+
+# Without the Windows App Runtime, the app offers to get it. It would wait for an answer here, so it is ended.
+$run = Start-Process $app -PassThru
+Start-Sleep 10
+$run.Refresh()
+Assert 'without the Windows App Runtime there is a message and no window' `
+    (-not $run.HasExited -and $run.MainWindowTitle -eq 'Stellwerk' -and $run.Modules.ModuleName -notcontains 'Microsoft.UI.Xaml.dll')
+$run.Kill()
+# The build has it in the version that the app needs.
+$runtime = Get-ChildItem "$env:USERPROFILE\.nuget\packages\microsoft.windowsappsdk.runtime\*\tools\MSIX\win10-x64" -Filter *.msix
+foreach ($part in $runtime | Sort-Object Length -Descending) { powershell.exe -NoProfile -Command "Add-AppxPackage '$($part.FullName)'" }
+
 $pictures = "$env:RUNNER_TEMP\pictures"
 $run = Start-Process $app -ArgumentList '--screenshots', $pictures, 'Dark', '1160', '860' -PassThru
-Assert 'the app starts and draws every page' ($run.WaitForExit(120000) -and (Test-Path "$pictures\History.png"))
+Assert 'the app starts and draws every page' ($run.WaitForExit(120000) -and (Test-Path "$pictures\x-narrow.png"))
 
 New-Item "$root\answers", "$root\noid-privacy" -ItemType Directory -Force | Out-Null
 Set-Content "$root\answers\old.log", "$root\noid-privacy\backup.txt" 'x'

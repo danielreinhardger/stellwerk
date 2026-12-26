@@ -6,11 +6,11 @@ namespace Stellwerk.Shell;
 public sealed record Message(string Title, string Text = "", Tone Tone = Tone.Good, string ActionText = "", Action? Action = null);
 
 /// <summary>The message at the bottom of the window. While something runs it shows how far that is.</summary>
-public sealed class MessageBar : Observable
+public sealed partial class MessageBar : Observable
 {
     static readonly TimeSpan TimeToRead = TimeSpan.FromSeconds(6), TimeToAct = TimeSpan.FromSeconds(10);
 
-    bool _isOpen, _isBusy, _isRaised, _showsProgress;
+    bool _isOpen, _isBusy, _isRaised, _showsProgress, _showsLog;
     string _title = "", _text = "", _actionText = "";
     Tone _tone;
     double _progress;
@@ -27,6 +27,9 @@ public sealed class MessageBar : Observable
     public string Text { get => _text; set => Set(ref _text, value); }
     public Tone Tone { get => _tone; private set => Set(ref _tone, value); }
     public string ActionText { get => _actionText; private set => Set(ref _actionText, value); }
+
+    /// <summary>The log is open below the message, and stays so from one message to the next.</summary>
+    public bool ShowsLog { get => _showsLog; set => Set(ref _showsLog, value); }
 
     /// <summary>A batch runs step by step, so the message shows the present step and how much is done.</summary>
     public bool ShowsProgress { get => _showsProgress; private set => Set(ref _showsProgress, value); }

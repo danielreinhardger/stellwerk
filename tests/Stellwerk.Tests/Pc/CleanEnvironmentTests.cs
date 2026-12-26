@@ -62,6 +62,8 @@ public class CleanEnvironmentTests
     [InlineData("DOTNET_STARTUP_HOOKS", true)]
     [InlineData("DOTNET_ADDITIONAL_DEPS", true)]
     [InlineData("DOTNET_GCName", true)]
+    [InlineData("DOTNET_SYSTEM_GLOBALIZATION_APPLOCALICU", true)]
+    [InlineData("DOTNET_SYSTEM_GLOBALIZATION_INVARIANT", false)]
     [InlineData("DOTNET_ROOT", false)]       // Stellwerk does not look there
     [InlineData("DOTNET_CLI_TELEMETRY_OPTOUT", false)]
     [InlineData("Path", false)]
@@ -71,6 +73,7 @@ public class CleanEnvironmentTests
     /// <summary>The source installer asks the same question, in another language.</summary>
     [Fact]
     public void The_source_installer_looks_for_the_same_ones() => Assert.Contains(
-        "'^(COR|CORECLR|DOTNET|COMPlus)_(.*PROFIL.*|STARTUP_HOOKS|ADDITIONAL_DEPS|SHARED_STORE|GCName|GCPath)$'",
+        "'^(COR|CORECLR|DOTNET|COMPlus)_(.*PROFIL.*|STARTUP_HOOKS|ADDITIONAL_DEPS|SHARED_STORE|GCName|GCPath"
+            + "|SYSTEM_GLOBALIZATION_APPLOCALICU)$'",
         Support.SourceTree.Read("Install.ps1"));
 }

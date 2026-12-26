@@ -10,11 +10,19 @@ namespace Stellwerk.Home;
 public sealed record TileContent(string Value = "–", string Unit = "", double Share = 0, string Caption = "After optimizing",
     string After = "–", string State = "", Tone Tone = Tone.Good)
 {
+    // "internal", because the compiler for pages wants to be able to set whatever is public.
+    public string Value { get; internal init; } = Value;
+    public string Unit { get; internal init; } = Unit;
+    public double Share { get; internal init; } = Share;
+    public string Caption { get; internal init; } = Caption;
+    public string After { get; internal init; } = After;
+    public string State { get; internal init; } = State;
+    public Tone Tone { get; internal init; } = Tone;
     public bool HasShare => Share > 0;
 }
 
 /// <summary>One number of the dashboard. The lower half tells what it will be after everything recommended is done.</summary>
-public sealed class Tile(string label, string glyph, string hint) : Observable
+public sealed partial class Tile(string label, string glyph, string hint) : Observable
 {
     TileContent _content = new();
 

@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <UseWPF>true</UseWPF>
+    <!-- As the window has it. No test opens one, so they need no Windows App Runtime. -->
+    <TargetFramework>net11.0-windows10.0.26100.0</TargetFramework>
+    <WindowsPackageType>None</WindowsPackageType>
+    <!-- Tests run on the normal .NET, so nothing has to be prepared for a native program. -->
+    <CsWinRTAotOptimizerEnabled>false</CsWinRTAotOptimizerEnabled>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.2" />

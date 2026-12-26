@@ -5,7 +5,7 @@ using Stellwerk.Shell;
 namespace Stellwerk.History;
 
 /// <summary>Everything that was changed, day by day, with a way back.</summary>
-public sealed class HistoryModel : Observable, IPage
+public sealed partial class HistoryModel : Observable, IPage
 {
     readonly Journal _journal;
     readonly Worker _worker;

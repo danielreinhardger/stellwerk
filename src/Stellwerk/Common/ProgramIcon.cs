@@ -1,5 +1,3 @@
-using System.IO;
-using System.Windows.Media;
 using Stellwerk.Core.Apps;
 using Stellwerk.Core.Pc;
 
@@ -13,11 +11,11 @@ static class ProgramIcon
     /// <summary>The shortcuts in the Start menu, by name.</summary>
     static readonly Lazy<Dictionary<string, string>> Shortcuts = new(ReadStartMenu);
 
-    public static ImageSource? Find(DesktopProgram program) => Registered(program) ?? FromShortcut(program.Name) ?? FromFolder(program);
+    public static Picture? Find(DesktopProgram program) => Registered(program) ?? FromShortcut(program.Name) ?? FromFolder(program);
 
-    static ImageSource? Registered(DesktopProgram program) => program.Icon is { } location ? IconFile.Read(location) : null;
+    static Picture? Registered(DesktopProgram program) => program.Icon is { } location ? IconFile.Read(location) : null;
 
-    static ImageSource? FromShortcut(string program)
+    static Picture? FromShortcut(string program)
     {
         if (ShortcutTo(program) is not { } link) return null;
         var (icon, target) = Shortcut.Read(link);
@@ -47,7 +45,7 @@ static class ProgramIcon
     }
 
     /// <summary>Tries the programs in its folder: first those named like it, then the largest.</summary>
-    static ImageSource? FromFolder(DesktopProgram program)
+    static Picture? FromFolder(DesktopProgram program)
     {
         if (program.Folder is not { } folder || !Directory.Exists(folder)) return null;
         var nearby = new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 2, IgnoreInaccessible = true };

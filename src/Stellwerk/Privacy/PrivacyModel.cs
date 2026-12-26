@@ -6,7 +6,7 @@ using Stellwerk.Shell;
 namespace Stellwerk.Privacy;
 
 /// <summary>Chooses what noid-privacy should protect, and runs it.</summary>
-public sealed class PrivacyModel : Observable, IPage
+public sealed partial class PrivacyModel : Observable, IPage
 {
     readonly Func<Task<string>> _download;
     readonly Worker _worker;

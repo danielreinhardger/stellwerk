@@ -1,20 +1,30 @@
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Stellwerk.Common;
 using Stellwerk.Core.Privacy;
 
 namespace Stellwerk.Privacy;
 
-public partial class PrivacyPage : UserControl
+public sealed partial class PrivacyPage : UserControl
 {
     readonly PrivacyModel _model;
 
     public PrivacyPage(PrivacyModel model)
     {
+        _model = model;
         InitializeComponent();
-        DataContext = _model = model;
+        Offer(Level, Noid.PrivacyModes, model.PrivacyLevel);
+        Offer(Dns, Noid.DnsProviders, model.DnsProvider);
     }
+
+    static void Offer(ComboBox box, IReadOnlyList<string> choices, string chosen)
+    {
+        box.ItemsSource = Show.List(choices);
+        box.SelectedIndex = choices.TakeWhile(choice => choice != chosen).Count();
+    }
+
+    void OnLevel(object sender, SelectionChangedEventArgs e) => _model.PrivacyLevel = Noid.PrivacyModes[Level.SelectedIndex];
+    void OnDns(object sender, SelectionChangedEventArgs e) => _model.DnsProvider = Noid.DnsProviders[Dns.SelectedIndex];
 
     void OnCredit(object sender, RoutedEventArgs e) => Launcher.Open(Noid.HomePage);
     async void OnCheck(object sender, RoutedEventArgs e) => await _model.CheckAsync();
@@ -22,9 +32,9 @@ public partial class PrivacyPage : UserControl
     async void OnApply(object sender, RoutedEventArgs e) => await _model.ApplyAsync();
 
     /// <summary>The whole card works as the switch.</summary>
-    void OnModuleClick(object sender, MouseButtonEventArgs e)
+    void OnModulePressed(object? sender, EventArgs e)
     {
-        var module = (PrivacyModule)((FrameworkElement)sender).DataContext;
+        var module = sender!.Entry<PrivacyModule>();
         module.IsSelected = !module.IsSelected;
     }
 }

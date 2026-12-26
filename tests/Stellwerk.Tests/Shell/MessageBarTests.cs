@@ -68,4 +68,18 @@ public class MessageBarTests
         _bar.End();
         Assert.True(_bar is { IsOpen: false, IsBusy: false, ShowsProgress: false, Progress: 0 });
     }
+
+    /// <summary>Who opened it wants to read along, also when the next step begins and when the result is there.</summary>
+    [Fact]
+    public void An_open_log_stays_open_from_one_message_to_the_next()
+    {
+        _bar.Begin("First step");
+        _bar.ShowsLog = true;
+        _bar.End();
+        _bar.Begin("Second step");
+        Assert.True(_bar.ShowsLog);
+        _bar.End();
+        _bar.Show(new("Done"));
+        Assert.True(_bar.ShowsLog);
+    }
 }

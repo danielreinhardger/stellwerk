@@ -37,7 +37,7 @@ if (-not $Elevated) {
         throw 'Stellwerk was installed with Stellwerk.msi. Remove it under Settings > Apps first.'
     }
     # PowerShell reads these before a script can do anything about it, so there must be none when it gets administrator rights.
-    $loads = '^(COR|CORECLR|DOTNET|COMPlus)_(.*PROFIL.*|STARTUP_HOOKS|ADDITIONAL_DEPS|SHARED_STORE|GCName|GCPath)$'
+    $loads = '^(COR|CORECLR|DOTNET|COMPlus)_(.*PROFIL.*|STARTUP_HOOKS|ADDITIONAL_DEPS|SHARED_STORE|GCName|GCPath|SYSTEM_GLOBALIZATION_APPLOCALICU)$'
     if ($variable = (Get-Item HKCU:\Environment).Property -match $loads | Select-Object -First 1) {
         throw "Your user variable $variable makes programs load a foreign file, with administrator rights as well. Remove it first."
     }
@@ -60,8 +60,8 @@ if (-not $Elevated) {
         if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') { throw 'Stellwerk only runs on PCs with an Intel or AMD processor.' }
         $dist = Join-Path $PSScriptRoot 'dist'
         if (Test-Path -LiteralPath $dist) { Remove-Item -LiteralPath $dist -Recurse -Force }      # nothing of an older build may slip in
-        dotnet publish "$PSScriptRoot\src\Stellwerk" -c Release -r win-x64 --self-contained false -o $dist -v q
-        if ($LASTEXITCODE) { throw 'The build failed.' }
+        dotnet publish "$PSScriptRoot\src\Stellwerk" -c Release -o $dist -v q
+        if ($LASTEXITCODE) { throw 'The build failed. It needs the .NET 11 SDK and "Desktop development with C++" of the Visual Studio Build Tools.' }
         $step = "-From $(Quote $dist) -Sum $(Get-Sum $dist)"
     }
     # The checksums travel on the command line that you approve, so nobody can swap this script or the files while you read the prompt.

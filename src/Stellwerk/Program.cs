@@ -1,10 +1,13 @@
-using System.Windows;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+using Stellwerk.Common;
 using Stellwerk.Core;
 using Stellwerk.Core.Changes;
 using Stellwerk.Core.Common;
 using Stellwerk.Core.Pc;
 using Stellwerk.Core.Running;
 using Stellwerk.Dev;
+using Stellwerk.Shell;
 
 namespace Stellwerk;
 
@@ -23,9 +26,20 @@ public static class Program
             if (Account.HasExtraRights) return Refuse();
         }
         catch (Exception) { return Failed; }        // whoever started this only sees the number
-        var app = new App();
-        app.InitializeComponent();
-        return app.Run();
+        if (!AppRuntime.GetReady()) return Failed;
+        OpenWindow();
+        return Finished;
+    }
+
+    static void OpenWindow()
+    {
+        WinRT.ComWrappersSupport.InitializeComWrappers();
+        Application.Start(_ =>
+        {
+            var thread = new WindowThread(DispatcherQueue.GetForCurrentThread());
+            SynchronizationContext.SetSynchronizationContext(thread);
+            new App(thread);
+        });
     }
 
     /// <summary>
@@ -36,9 +50,8 @@ public static class Program
     {
         if (Environment.UserInteractive)
         {
-            const string reason = "Stellwerk was started with administrator rights. Open it without them, for example from the Start menu. "
-                + "Windows asks for your approval when a change needs them.";
-            MessageBox.Show(reason, "Stellwerk", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Tell("Stellwerk was started with administrator rights. Open it without them, for example from the Start menu. "
+                + "Windows asks for your approval when a change needs them.");
         }
         return Failed;
     }
@@ -79,10 +92,7 @@ public static class Program
     }
 
     /// <summary>The installer has no window of ours to ask in, so this one stands alone, in front of the others.</summary>
-    static bool MayRemove() =>
-        QuestionBeforeRemoval() is not { } question
-        || MessageBox.Show(question, "Stellwerk", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No,
-            MessageBoxOptions.DefaultDesktopOnly) == MessageBoxResult.Yes;
+    static bool MayRemove() => QuestionBeforeRemoval() is not { } question || MessageBox.Ask(question);
 
     /// <summary>Other users can put anything into their own records, and must not be able to keep Stellwerk on this PC with that.</summary>
     static string? QuestionBeforeRemoval()

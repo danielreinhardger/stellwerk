@@ -7,16 +7,16 @@ namespace Stellwerk.Tests.Lists;
 
 public class ListModelTests
 {
-    static Row Thing(string title, RowGroup? group = null, bool recommended = false, string failure = "", string detail = "") => new()
-    {
-        Title = title,
-        Detail = detail,
-        Group = group ?? FakeList.First,
-        IsRecommended = recommended,
-        Change = () => FakeOperation.Plan(title, failure),
-    };
+    static Row Thing(string title, RowGroup? group = null, bool recommended = false, string failure = "", string detail = "") =>
+        new(group ?? FakeList.First)
+        {
+            Title = title,
+            Detail = detail,
+            IsRecommended = recommended,
+            Change = () => FakeOperation.Plan(title, failure),
+        };
 
-    static Row Fixed(string title, RowGroup? group = null) => new() { Title = title, Group = group ?? FakeList.First };
+    static Row Fixed(string title, RowGroup? group = null) => new(group ?? FakeList.First) { Title = title };
 
     static IEnumerable<string> Titles(GroupView group) => group.Rows.Select(r => r.Title);
 
@@ -100,9 +100,9 @@ public class ListModelTests
 
     static IReadOnlyList<Row> DifferentThings() =>
     [
-        new() { Title = "b", Group = FakeList.First, Size = 1, Date = new(2026, 3, 1) },
-        new() { Title = "C", Group = FakeList.First, Size = 3 },
-        new() { Title = "a", Group = FakeList.First, Size = 2, Date = new(2026, 5, 1) },
+        new(FakeList.First) { Title = "b", Size = 1, Date = new(2026, 3, 1) },
+        new(FakeList.First) { Title = "C", Size = 3 },
+        new(FakeList.First) { Title = "a", Size = 2, Date = new(2026, 5, 1) },
     ];
 
     [Theory]
@@ -112,7 +112,7 @@ public class ListModelTests
     public async Task Rows_follow_the_chosen_order(string order, params string[] titles)
     {
         using var page = await TestPage.WithAsync(DifferentThings, sorts: true);
-        page.Model.Order = page.Model.Orders.Single(o => o.ToString() == order);
+        page.Model.Order = page.Model.Orders.Single(o => o.Name == order);
         Assert.Equal(titles, Titles(page[FakeList.First]));
     }
 
@@ -171,7 +171,7 @@ public class ListModelTests
         page.Model.Toggle(page["a"]);
         Assert.True(page.Messages.IsRaised);
         page.Model.IsVisible = false;
-        Assert.False(page.Messages.IsRaised);
+        Assert.True(page.Messages.IsRaised);        // the next page may have come already, so this one no longer decides
     }
 
     [Fact]
@@ -241,17 +241,17 @@ public class ListModelTests
         using var page = await TestPage.WithAsync(() => [Thing("a"), Thing("b")]);
         var (first, second) = (page["a"], page["b"]);
         page.Model.Toggle(first);
-        var during = (IsIdle: true, ShowsBar: true, Phase: Phase.None);
+        var during = (IsFree: true, ShowsBar: true, Phase: Phase.None);
         page.OnStep = () =>
         {
             page.Model.Toggle(second);
-            during = (page.Model.IsIdle, page.Model.ShowsBar, first.Phase);
+            during = (second.IsFree, page.Model.ShowsBar, first.Phase);
         };
         await page.Model.ChangeSelectedAsync();
         Assert.Equal((false, false, Phase.Working), during);
         Assert.False(second.IsSelected);
         Assert.Equal((Phase.Done, "Done", Tone.Good), (first.Phase, first.State, first.Tone));
-        Assert.True(page.Model.IsIdle);
+        Assert.True(page["b"].IsFree);
         Assert.NotSame(first, page["a"]);       // the list was read again
         Assert.Equal(Phase.None, page["a"].Phase);
     }

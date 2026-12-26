@@ -16,15 +16,7 @@
     </Property>
     <Launch Condition="Installed OR PROCESSOR = &quot;AMD64&quot;" Message="Stellwerk only runs on PCs with an Intel or AMD processor." />
 
-    <!-- PresentationFramework.dll is part of the Desktop Runtime and carries its version. -->
-    <Property Id="DOTNET">
-      <DirectorySearch Id="Runtimes" Path="[ProgramFiles64Folder]dotnet\shared\Microsoft.WindowsDesktop.App" Depth="1">
-        <FileSearch Name="PresentationFramework.dll" MinVersion="11.0.0.0" MaxVersion="11.65535.65535.65535" />
-      </DirectorySearch>
-    </Property>
-    <!-- With all its windows, the installer offers to get it (DotNet.wxs). -->
-    <Launch Condition="Installed OR DOTNET OR UILevel = 5"
-            Message="Stellwerk needs the .NET 11 Desktop Runtime: winget install --exact --id Microsoft.DotNet.DesktopRuntime.11" />
+    <!-- The Windows App Runtime is not checked here. Only the window needs it, and the app itself offers to get it. -->
 
     <!-- Replaces every file, also those of the same version that Install.ps1 put there. -->
     <Property Id="REINSTALLMODE" Value="amus" />
@@ -52,20 +44,18 @@
       </Component>
     </ComponentGroup>
 
-    <!-- The task lets the Stop buttons work without an approval each time. Without it, Stellwerk asks.
-         If someone removed .NET, the app could only show a message that nobody sees, so it is not started then. -->
+    <!-- The task lets the Stop buttons work without an approval each time. Without it, Stellwerk asks. -->
     <CustomAction Id="AddTask" FileRef="Program" ExeCommand="--setup" Execute="deferred" Impersonate="no" Return="ignore" />
     <CustomAction Id="RemoveTasks" FileRef="Program" ExeCommand="--remove" Execute="deferred" Impersonate="no" Return="ignore" />
     <CustomAction Id="AskAboutChanges" FileRef="Program" ExeCommand="--ask-remove" Return="check" />
     <InstallExecuteSequence>
       <Custom Action="AskAboutChanges" Before="InstallValidate"
-              Condition="REMOVE = &quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND UILevel &gt; 2 AND DOTNET" />
-      <Custom Action="RemoveTasks" Before="RemoveFiles" Condition="REMOVE = &quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND DOTNET" />
-      <Custom Action="AddTask" After="InstallFiles" Condition="NOT REMOVE = &quot;ALL&quot; AND DOTNET" />
+              Condition="REMOVE = &quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND UILevel &gt; 2" />
+      <Custom Action="RemoveTasks" Before="RemoveFiles" Condition="REMOVE = &quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="AddTask" After="InstallFiles" Condition="NOT REMOVE = &quot;ALL&quot;" />
     </InstallExecuteSequence>
 
     <ui:WixUI Id="WixUI_Minimal" />
-    <UIRef Id="OfferDotNet" />
     <WixVariable Id="WixUILicenseRtf" Value="licence.rtf" />
     <WixVariable Id="WixUIDialogBmp" Value="welcome.jpg" />
     <WixVariable Id="WixUIBannerBmp" Value="banner.jpg" />

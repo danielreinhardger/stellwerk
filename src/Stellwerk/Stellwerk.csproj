@@ -1,28 +1,65 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <UseWPF>true</UseWPF>
+    <!-- WinUI needs a version of Windows here. That adds a library of 27 MB to each build, of which the native program keeps what it uses. -->
+    <TargetFramework>net11.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.22621.0</TargetPlatformMinVersion>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <!-- Without it, publishing forgets the pages. -->
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <!-- One native program: no .NET on the PC, a quicker start, and no profiler can be slipped into the part with administrator rights. -->
+    <PublishAot>true</PublishAot>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <!-- Makes it harder to turn a mistake in memory into foreign code. Programs for the normal .NET have it from the start. -->
+    <ControlFlowGuard>Guard</ControlFlowGuard>
+    <!-- Where an error happened is never shown. Without the names, the program is 1 MB smaller. -->
+    <StackTraceSupport>false</StackTraceSupport>
+    <!-- Otherwise the program unpacks its data at every start, which takes 4 MB of memory for as long as it runs. -->
+    <IlcDehydrate>false</IlcDehydrate>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <CsWinRTAotWarningLevel>2</CsWinRTAotWarningLevel>
+    <!-- CsWinRT1032: lists that go to the window as they are. Here only Show.List hands over lists, and SourceRules checks that.
+         WUI2010 and WUI2011: every path with two steps, and every binding to something that never changes. -->
+    <NoWarn>$(NoWarn);CsWinRT1032;WUI2010;WUI2011</NoWarn>
+    <!-- Program.cs decides whether there is a window at all, and only then looks for the Windows App Runtime. -->
     <StartupObject>Stellwerk.Program</StartupObject>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <WindowsAppSdkBootstrapInitialize>false</WindowsAppSdkBootstrapInitialize>
+    <WindowsAppSdkDeploymentManagerInitialize>false</WindowsAppSdkDeploymentManagerInitialize>
+    <WindowsAppSdkIncludeVersionInfo>true</WindowsAppSdkIncludeVersionInfo>
+    <WindowsAppSdkUndockedRegFreeWinRTInitialize>false</WindowsAppSdkUndockedRegFreeWinRTInitialize>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <!-- Part of this program runs with administrator rights, so the user's environment must not add code to it. -->
-    <AppHostDotNetSearch>Global</AppHostDotNetSearch>
-    <StartupHookSupport>false</StartupHookSupport>
-    <!-- Every method is compiled once at most. .NET would otherwise compile many of them again, also its own, to make them faster: 8,000
-         in the first seconds instead of 2,300. That pays off for a server, but here it only takes memory and a second of processor time.
-         Compiling Stellwerk in advance (PublishReadyToRun) brought nothing on top of that and made the installer 60% larger. -->
-    <TieredCompilation>false</TieredCompilation>
     <ApplicationIcon>stellwerk.ico</ApplicationIcon>
-    <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <Description>Reversible tuning for Windows 11</Description>
     <Product>Stellwerk</Product>
+    <!-- Only for looking into crashes, and five times as large as the program. They stay in the folder of the build. -->
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
   </PropertyGroup>
   <ItemGroup>
-    <Resource Include="stellwerk.ico" />
+    <!-- Only the part that draws. The package for everything would add AI and widgets. -->
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="2.7.2" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinUIAnalyzer" Version="0.9.0" PrivateAssets="all" />
+    <Content Include="stellwerk.ico" CopyToOutputDirectory="PreserveNewest" />
     <!-- The licences ask for their text to come with every copy. -->
     <Content Include="..\..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\licenses\*" LinkBase="licenses" CopyToOutputDirectory="PreserveNewest" />
     <InternalsVisibleTo Include="Stellwerk.Tests" />
     <ProjectReference Include="..\Stellwerk.Core\Stellwerk.Core.csproj" />
+    <Using Include="System.IO" />
   </ItemGroup>
+  <!-- WinUI brings these along for web pages and for work in the background of packaged apps. Stellwerk has neither. -->
+  <Target Name="LeaveOutWhatIsNeverUsed" AfterTargets="ComputeResolvedFilesToPublishList">
+    <!-- It would build without a warning, and the program would crash before it does anything. -->
+    <Error Condition="'$(SelfContained)' != 'true'" Text="A native program has to contain what it needs. Leave out: self-contained false." />
+    <ItemGroup>
+      <NeverUsed Include="@(ResolvedFileToPublish)"
+                 Condition="$([System.String]::new('%(Filename)').Contains('WebView2')) Or $([System.String]::new('%(Filename)').EndsWith('UniversalBGTask')) Or '%(Extension)' == '.pdb'" />
+      <ResolvedFileToPublish Remove="@(NeverUsed)" />
+    </ItemGroup>
+  </Target>
 </Project>

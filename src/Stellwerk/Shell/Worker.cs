@@ -7,7 +7,7 @@ namespace Stellwerk.Shell;
 /// Does one thing at a time and tells the user about it. Everything that changes the PC goes through here, except stopping programs
 /// on Home.
 /// </summary>
-public sealed class Worker : Observable
+public sealed partial class Worker : Observable
 {
     readonly Engine _engine;
     readonly IDialog _dialog;

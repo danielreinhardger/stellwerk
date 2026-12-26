@@ -1,61 +1,54 @@
 <Window x:Class="Stellwerk.Shell.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:s="clr-namespace:Stellwerk.Shell"
-        Title="Stellwerk"
-        Icon="/stellwerk.ico"
-        Width="1160"
-        Height="820"
-        MinWidth="620"
-        MinHeight="520"
-        WindowStartupLocation="CenterScreen">
-  <WindowChrome.WindowChrome>
-    <WindowChrome CaptionHeight="44" GlassFrameThickness="-1" UseAeroCaptionButtons="True" ResizeBorderThickness="6" CornerRadius="0"/>
-  </WindowChrome.WindowChrome>
-  <Grid x:Name="Root">
-    <Grid.RowDefinitions>
-      <RowDefinition Height="44"/>
-      <RowDefinition/>
-    </Grid.RowDefinitions>
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="Auto"/>
-      <ColumnDefinition/>
-    </Grid.ColumnDefinitions>
+        xmlns:s="using:Stellwerk.Shell"
+        Title="Stellwerk">
+  <Window.SystemBackdrop>
+    <MicaBackdrop/>
+  </Window.SystemBackdrop>
+  <Grid x:Name="Root" RowDefinitions="Auto,*" KeyboardAcceleratorPlacementMode="Hidden">
+    <Grid.Resources>
+      <DataTemplate x:Key="PageItem" x:DataType="s:NavItem">
+        <NavigationViewItem Content="{x:Bind Title}" InfoBadge="{x:Bind s:MainWindow.Mark(Badge), Mode=OneWay}">
+          <NavigationViewItem.Icon>
+            <FontIcon Glyph="{x:Bind Glyph}"/>
+          </NavigationViewItem.Icon>
+        </NavigationViewItem>
+      </DataTemplate>
+    </Grid.Resources>
 
-    <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
-      <Image Source="/stellwerk.ico" Width="16" Height="16"/>
-      <TextBlock Text="Stellwerk" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center"/>
-    </StackPanel>
+    <TitleBar x:Name="Bar" Title="Stellwerk" IsTabStop="False" IsPaneToggleButtonVisible="True" PaneToggleRequested="OnPaneToggle">
+      <TitleBar.IconSource>
+        <ImageIconSource ImageSource="ms-appx:///stellwerk.ico"/>
+      </TitleBar.IconSource>
+    </TitleBar>
 
-    <ListBox x:Name="Menu"
-             Grid.Row="1"
-             Width="236"
-             Margin="4,0,4,8"
-             Padding="0"
-             BorderThickness="0"
-             Background="Transparent"
-             ItemsSource="{Binding Navigation.Items}"
-             SelectedItem="{Binding Navigation.Selected}"
-             ItemContainerStyle="{StaticResource NavItem}"
-             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-             AutomationProperties.Name="Pages"/>
-
-    <Border Grid.Row="1"
-            Grid.Column="1"
-            CornerRadius="8,0,0,0"
-            BorderThickness="1,1,0,0"
-            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-            Background="{DynamicResource LayerFillColorDefaultBrush}">
+    <NavigationView x:Name="Menu"
+                    Grid.Row="1"
+                    OpenPaneLength="240"
+                    IsPaneToggleButtonVisible="False"
+                    IsBackButtonVisible="Collapsed"
+                    IsSettingsVisible="False"
+                    IsTitleBarAutoPaddingEnabled="False"
+                    CompactModeThresholdWidth="0"
+                    ExpandedModeThresholdWidth="860"
+                    MenuItemTemplate="{StaticResource PageItem}"
+                    SelectionChanged="OnSelectionChanged">
       <Grid>
-        <ContentControl x:Name="Host" Focusable="False">
-          <ContentControl.RenderTransform>
-            <TranslateTransform x:Name="Slide"/>
-          </ContentControl.RenderTransform>
+        <ContentControl x:Name="Host"
+                        IsTabStop="False"
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch">
+          <ContentControl.ContentTransitions>
+            <TransitionCollection>
+              <NavigationThemeTransition>
+                <EntranceNavigationTransitionInfo/>
+              </NavigationThemeTransition>
+            </TransitionCollection>
+          </ContentControl.ContentTransitions>
         </ContentControl>
-        <s:MessageBarView/>
+        <s:MessageBarView x:Name="Messages"/>
       </Grid>
-    </Border>
-
-    <s:DialogView Grid.RowSpan="2" Grid.ColumnSpan="2" DataContext="{Binding Dialog}"/>
+    </NavigationView>
   </Grid>
 </Window>

@@ -1,18 +1,22 @@
-using System.Windows;
-using System.Windows.Controls;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Stellwerk.Common;
 
 namespace Stellwerk.History;
 
-public partial class HistoryPage : UserControl
+public sealed partial class HistoryPage : UserControl
 {
     readonly HistoryModel _model;
 
     public HistoryPage(HistoryModel model)
     {
+        _model = model;
         InitializeComponent();
-        DataContext = _model = model;
-        IsVisibleChanged += (_, _) => model.IsVisible = IsVisible;
+        Loaded += (_, _) => model.IsVisible = true;
+        Unloaded += (_, _) => model.IsVisible = IsLoaded;       // this comes late when someone is back already
     }
 
-    async void OnUndo(object sender, RoutedEventArgs e) => await _model.UndoAsync((HistoryEntry)((FrameworkElement)sender).DataContext);
+    internal static string NameOfUndo(string title) => $"Undo {title}";
+
+    async void OnUndo(object sender, RoutedEventArgs e) => await _model.UndoAsync(sender.Entry<HistoryEntry>());
 }

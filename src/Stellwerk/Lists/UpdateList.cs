@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Windows.Media;
 using Stellwerk.Common;
 using Stellwerk.Core.Apps;
 using Stellwerk.Core.Updates;
@@ -12,7 +11,7 @@ public sealed class UpdateList(AppDetails details, SharedWindowsUpdate windowsUp
     bool isManaged = false) : ListSource
 {
     static readonly RowGroup Programs = new("Programs"), Windows = new("Windows");
-    static readonly Task<ImageSource?> NoPicture = Task.FromResult<ImageSource?>(null);
+    static readonly Task<Picture?> NoPicture = Task.FromResult<Picture?>(null);
     readonly Func<List<WingetRow>> _programUpdates = programUpdates ?? Winget.Upgrades;
     bool _wasLoaded;
 
@@ -57,12 +56,11 @@ public sealed class UpdateList(AppDetails details, SharedWindowsUpdate windowsUp
         }
     }
 
-    static Row Unreadable(string reason) => new()
+    static Row Unreadable(string reason) => new(Programs)
     {
         Title = "Program updates could not be read",
         Detail = reason,
         Glyph = Glyphs.Error,
-        Group = Programs,
         State = "Failed",
         Tone = Tone.Bad,
     };
@@ -71,7 +69,7 @@ public sealed class UpdateList(AppDetails details, SharedWindowsUpdate windowsUp
     internal Row RowOf(WingetRow row, DesktopProgram? program)
     {
         var isExact = WingetRow.IsExact(row.Version);
-        return new()
+        return new(Programs)
         {
             Title = row.Name,
             // The id says what winget will really install, whatever the program calls itself.
@@ -79,7 +77,6 @@ public sealed class UpdateList(AppDetails details, SharedWindowsUpdate windowsUp
                 : program?.Publisher is { } publisher ? $"{publisher}  ·  {row.Id}"
                 : row.Id,
             Picture = program is null ? NoPicture : Icons.ForProgram(program),
-            Group = Programs,
             State = $"{row.Version} → {row.Available}",
             IsRecommended = isExact && !isManaged,
             Change = () => WingetOperation.PlanUpdate(row),
@@ -88,12 +85,11 @@ public sealed class UpdateList(AppDetails details, SharedWindowsUpdate windowsUp
     }
 
     /// <summary>Windows installs these itself, so they cannot be selected.</summary>
-    internal static Row RowOf(PendingUpdate update) => new()
+    internal static Row RowOf(PendingUpdate update) => new(Windows)
     {
         Title = update.Title,
         Detail = update.LastError is { } error ? $"Failed last time ({error})" : update.Optional ? "Optional" : "Ready to install",
         Glyph = update.Title.Contains("Driver", StringComparison.OrdinalIgnoreCase) ? Glyphs.Cpu : Glyphs.Shield,
-        Group = Windows,
         State = update.LastError is null ? "Waiting" : "Failing",
         Tone = update.LastError is null ? Tone.None : Tone.Bad,
     };

@@ -11,8 +11,15 @@ using Stellwerk.Shell;
 namespace Stellwerk.Home;
 
 /// <summary>Something worth a look.</summary>
-/// <param name="Open">What a click does.</param>
-public sealed record Hint(string Glyph, Tone Tone, string Title, string Detail, Action Open);
+/// <param name="open">What a click does.</param>
+public sealed class Hint(string glyph, Tone tone, string title, string detail, Action open)
+{
+    public string Glyph => glyph;
+    public Tone Tone => tone;
+    public string Title => title;
+    public string Detail => detail;
+    public void Open() => open();
+}
 
 /// <summary>Finds what else deserves attention. Some answers take a while, so each hint appears when it is ready.</summary>
 /// <param name="programUpdates">Asks winget, unless a test hands in something else.</param>
@@ -120,5 +127,5 @@ public sealed class HintList(Journal journal, SharedWindowsUpdate windowsUpdate,
                     + "If the PC becomes unstable, set the old values again.",
             },
         ],
-        IsInfo: true);
+        isInfo: true);
 }

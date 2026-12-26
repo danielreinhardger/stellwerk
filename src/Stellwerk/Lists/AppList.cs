@@ -1,4 +1,3 @@
-using System.IO;
 using Stellwerk.Common;
 using Stellwerk.Core.Apps;
 using Stellwerk.Details;
@@ -64,24 +63,22 @@ public sealed class AppList(AppDetails details, bool isManaged = false) : ListSo
         }
     }
 
-    internal Row RowOf(StoreApp app) => new()
+    internal Row RowOf(StoreApp app) => new(app.Rule is null ? Store : Unwanted)
     {
         Title = app.Label,
         Detail = app.Rule is null ? Origin(app.Publisher, app.Version, app.Installed) : Reason(app.Rule),
         Picture = Icons.ForPackage(app.Family),
-        Group = app.Rule is null ? Store : Unwanted,
         IsRecommended = !isManaged && app.Rule?.Recommended == true,
         Date = app.Installed,
         Change = () => StoreAppOperation.PlanRemoval(app),
         Details = new(() => details.OfStoreApp(app)),
     };
 
-    internal Row RowOf(DesktopProgram program, WingetRow winget) => new()
+    internal Row RowOf(DesktopProgram program, WingetRow winget) => new(Desktop)
     {
         Title = program.Name,
         Detail = Origin(program.Publisher, winget.Version, program.Installed),
         Picture = Icons.ForProgram(program),
-        Group = Desktop,
         Date = program.Installed,
         Size = program.Bytes,
         Change = () => WingetOperation.PlanRemoval(winget.Id, program.Name),

@@ -6,6 +6,7 @@ namespace Stellwerk.Tests.Support;
 /// <summary>There is no window, so everything posted runs at once.</summary>
 sealed class SameThread : IUiThread
 {
+    public bool IsHere => true;
     public void Post(Action action) => action();
 }
 

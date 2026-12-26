@@ -1,32 +1,40 @@
-using System.IO;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Stellwerk.Common;
+using Stellwerk.Home;
 using Stellwerk.Lists;
 using Stellwerk.Shell;
+using Windows.Graphics.Imaging;
+using WinRT.Interop;
 
 namespace Stellwerk.Dev;
 
 /// <summary>Developer aid: saves every page as a picture and changes nothing. README.md says how to call it.</summary>
-sealed class Screenshots(Window window, ShellModel shell, string folder)
+sealed class Screenshots(MainWindow window, ShellModel shell, string folder)
 {
     public const string Switch = "--screenshots";
     static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(10), ShortPause = TimeSpan.FromMilliseconds(500);
 
-    public async Task TakeAsync()
+    /// <summary>Takes all pictures and ends the program.</summary>
+    /// <param name="look">Light, Dark or HighContrast, then width and height. All of it can be left out.</param>
+    public async Task TakeAsync(string[] look)
     {
+        if (look is [var theme, ..]) window.Use(theme == ContrastColours.Look ? ElementTheme.Light : Enum.Parse<ElementTheme>(theme));
+        if (look is [_, var width, var height]) window.PlaceOnScreen(int.Parse(width), int.Parse(height));
         Directory.CreateDirectory(folder);
         foreach (var page in shell.Navigation.Items)
         {
             await VisitAsync(page);
-            Save(page.Title);
+            await SaveAsync(page.Title);
         }
+        await TakeDetailsAsync();
         await TakeToolTipAsync();
         await TakeSelectionAsync();
         await TakeDialogAsync();
+        await TakeProgressAsync();
         await TakeNarrowWindowAsync();
+        Application.Current.Exit();
     }
 
     async Task VisitAsync(NavItem page)
@@ -40,16 +48,25 @@ sealed class Screenshots(Window window, ShellModel shell, string folder)
 
     // The other pictures show states that only appear on use.
 
-    async Task TakeToolTipAsync()
+    async Task TakeDetailsAsync()
     {
         shell.Navigation.Go(PageId.Home);
         await Task.Delay(ShortPause);
-        var (owner, tip) = Below(window).OfType<FrameworkElement>()
-            .Select(e => (Owner: e, Tip: e.ToolTip as ToolTip)).FirstOrDefault(e => e.Tip is not null && e.Owner.IsVisible);
-        if (tip is null) return;        // nothing runs in the background
-        (tip.PlacementTarget, tip.IsOpen) = (owner, true);
+        var running = ((HomeModel)shell.Navigation.Selected!.Page.Model).Running;
+        if (running.Idle.FirstOrDefault()?.Details is not { } details) return;      // nothing runs in the background
+        details.IsOpen = true;
+        await Task.Delay(3 * ShortPause);
+        await SaveAsync("x-details");
+        details.IsOpen = false;
         await Task.Delay(ShortPause);
-        Save("x-tooltip", tip);
+    }
+
+    async Task TakeToolTipAsync()
+    {
+        if (Below(window.Content).OfType<Card>().Select(card => card.Tip).OfType<ToolTip>().FirstOrDefault() is not { } tip) return;
+        tip.IsOpen = true;
+        await Task.Delay(ShortPause);
+        if (WindowPicture.OpenPopup() is { } popup) await SaveAsync("x-tooltip", WindowPicture.Take(popup));
         tip.IsOpen = false;
     }
 
@@ -59,12 +76,11 @@ sealed class Screenshots(Window window, ShellModel shell, string folder)
 
     async Task TakeSelectionAsync()
     {
-        var updates = shell.Navigation.Items.Single(i => i.Id == PageId.Updates);
-        shell.Navigation.Selected = updates;
-        var list = (ListModel)updates.Page.Model;
+        shell.Navigation.Go(PageId.Updates);
+        var list = (ListModel)shell.Navigation.Selected!.Page.Model;
         list.SelectRecommended();
-        await Task.Delay(ShortPause);
-        Save("x-selection");
+        await Task.Delay(2 * ShortPause);
+        await SaveAsync("x-selection");
         list.ClearSelection();
     }
 
@@ -77,46 +93,41 @@ sealed class Screenshots(Window window, ShellModel shell, string folder)
                 new Entry { Title = "Microsoft Store", Detail = "12 MB", Picture = logo },
                 new Entry { Title = "A program without a picture", Detail = "78 MB" },
             ]));
-        await Task.Delay(ShortPause);
-        Save("x-dialog");
+        await Task.Delay(2 * ShortPause);
+        await SaveAsync("x-dialog");
         shell.Dialog.Answer(false);
+        await Task.Delay(ShortPause);
+    }
+
+    async Task TakeProgressAsync()
+    {
+        shell.Messages.Begin("Update 5 programs");
+        shell.Messages.FollowSteps("2 of 5: Contoso Editor, downloading…", "Stop after this one", () => { });
+        shell.Messages.Progress = 0.3;
+        await Task.Delay(2 * ShortPause);
+        await SaveAsync("x-progress");
+        shell.Messages.End();
     }
 
     async Task TakeNarrowWindowAsync()
     {
         shell.Navigation.Go(PageId.Home);
-        (window.Width, window.Height) = (760, 900);
+        window.PlaceOnScreen(760, 900);
         shell.Messages.Show(new("Stopped 3", "24 MB free again. 1 still runs, see the note there.", Tone.Warn));
         await Task.Delay(3 * ShortPause);
-        Save("x-narrow");
+        await SaveAsync("x-narrow");
     }
 
-    void Save(string name) => Save(name, (FrameworkElement)window.Content);
+    Task SaveAsync(string name) => SaveAsync(name, WindowPicture.Take(WindowNative.GetWindowHandle(window)));
 
-    void Save(string name, FrameworkElement content)
+    async Task SaveAsync(string name, Picture picture)
     {
-        var area = new Rect(0, 0, content.ActualWidth, content.ActualHeight);
-        var picture = new DrawingVisual();
-        using (var drawing = picture.RenderOpen())
-        {
-            // The window itself is see-through, because Windows draws its background.
-            drawing.DrawRectangle((Brush)window.FindResource("SolidBackgroundFillColorBaseBrush"), null, area);
-            drawing.DrawRectangle(new VisualBrush(content)
-            {
-                ViewboxUnits = BrushMappingMode.Absolute,
-                Viewbox = area,
-                Stretch = Stretch.None,
-                AlignmentX = AlignmentX.Left,
-                AlignmentY = AlignmentY.Top,
-            }, null, area);
-        }
-        var scale = VisualTreeHelper.GetDpi(content);
-        var bitmap = new RenderTargetBitmap((int)(area.Width * scale.DpiScaleX), (int)(area.Height * scale.DpiScaleY),
-            scale.PixelsPerInchX, scale.PixelsPerInchY, PixelFormats.Pbgra32);
-        bitmap.Render(picture);
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(bitmap));
-        using var file = File.Create(Path.Combine(folder, name + ".png"));
-        encoder.Save(file);
+        await using var file = File.Create(Path.Combine(folder, name + ".png"));
+        using var stream = file.AsRandomAccessStream();
+        var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
+        const double ordinary = 96;
+        encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, (uint)picture.Width, (uint)picture.Height,
+            ordinary, ordinary, picture.Pixels);
+        await encoder.FlushAsync();
     }
 }

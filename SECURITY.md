@@ -21,14 +21,15 @@ there is no fixed time for an answer. Only the latest version gets fixes.
   they do no work and Windows can start them again. It does not say whose program uses one.
 - Scripts that run with administrator rights are kept in `C:\Program Files`, where normal programs cannot change them. The only ones are those of
   one noid-privacy release, whose SHA-256 is written down in the source. Their temporary files are in a folder that only administrators
-  can open. Nothing that runs with administrator rights uses your environment variables.
+  can open. No environment variable of yours can make the part with administrator rights load a file or change what it does. At most, it
+  does not start.
 - Files on other PCs are never opened with administrator rights, and never just because another user's program lies there.
 
 ## What it does not protect against
 
 - A program that already runs with administrator rights.
 - A hostile program that already runs under your own account. Windows does not treat its approval prompt as a wall against that, unless
-  Administrator protection is on. Stellwerk makes it harder and does not hand out more than the lists allow, but do not rely on it. One
-  way is known and cannot be closed from the inside: .NET loads a file that certain environment variables name before a program starts,
-  also with administrator rights. Stellwerk does not ask for them while it finds such a variable, but another program could add one right
-  after that.
+  Administrator protection is on. Stellwerk makes it harder and does not hand out more than the lists allow, but do not rely on it.
+- Environment variables that make .NET load a foreign file, in versions up to 0.2. There, .NET reads them before Stellwerk can do anything
+  about it. Since 0.3, Stellwerk is a native program that ignores all of those but one, and the part with administrator rights empties its
+  variables before that one counts. Stellwerk also does not ask for administrator rights while it finds such a variable.

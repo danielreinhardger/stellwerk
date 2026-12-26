@@ -1,20 +1,15 @@
-using System.IO;
 using System.Runtime.InteropServices;
-using System.Windows;
-using System.Windows.Interop;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
 
 namespace Stellwerk.Common;
 
 /// <summary>Reads an icon out of a program or icon file.</summary>
-static class IconFile
+static unsafe partial class IconFile
 {
     const int Size = 48;
     const uint FileNotFound = uint.MaxValue;
 
     /// <param name="location">A file, optionally with quotes, variables such as %SystemRoot%, and ",index".</param>
-    public static ImageSource? Read(string location)
+    public static Picture? Read(string location)
     {
         var (file, index) = Split(Environment.ExpandEnvironmentVariables(location.Trim().Trim('"')));
         return File.Exists(file) ? Extract(file, index) : null;
@@ -28,24 +23,52 @@ static class IconFile
             : (location, 0);
     }
 
-    static BitmapSource? Extract(string file, int index)
+    static Picture? Extract(string file, int index)
     {
-        var icons = new nint[1];
-        var found = PrivateExtractIconsW(file, index, Size, Size, icons, null, 1, 0);
-        if (found is 0 or FileNotFound || icons[0] == 0) return null;
+        nint icon = 0;
+        var found = PrivateExtractIconsW(file, index, Size, Size, &icon, null, 1, 0);
+        if (found is 0 or FileNotFound || icon == 0) return null;
         try
         {
-            var picture = Imaging.CreateBitmapSourceFromHIcon(icons[0], Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
-            picture.Freeze();
-            return picture;
+            if (!GetIconInfo(icon, out var parts)) return null;
+            try { return parts.Colours == 0 ? null : Draw(PixelsOf(parts.Colours), PixelsOf(parts.Mask)); }
+            finally
+            {
+                DeleteObject(parts.Colours);
+                DeleteObject(parts.Mask);
+            }
         }
-        finally { DestroyIcon(icons[0]); }
+        finally { DestroyIcon(icon); }
     }
 
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    static extern uint PrivateExtractIconsW(
-        string file, int index, int width, int height, [Out] nint[] icons, int[]? ids, uint count, uint flags);
+    /// <param name="mask">White where the background shows. Only old icons need it, because newer ones bring their own opacity.</param>
+    static Picture Draw(byte[] colours, byte[] mask)
+    {
+        var bringsOpacity = Enumerable.Range(0, Size * Size).Any(n => colours[n * Picture.BytesPerPixel + Picture.Opacity] != 0);
+        for (var at = 0; at < colours.Length; at += Picture.BytesPerPixel)
+        {
+            var opacity = bringsOpacity ? colours[at + Picture.Opacity] : mask[at] == 0 ? byte.MaxValue : 0;
+            for (var colour = at; colour < at + Picture.Opacity; colour++)
+                colours[colour] = (byte)(colours[colour] * opacity / byte.MaxValue);
+            colours[at + Picture.Opacity] = (byte)opacity;
+        }
+        return new(Size, Size, colours);
+    }
 
-    [DllImport("user32.dll")]
-    static extern bool DestroyIcon(nint icon);
+    static byte[] PixelsOf(nint bitmap) => Bitmap.PixelsOf(bitmap, Size, Size);
+
+    struct IconParts
+    {
+        public int IsIcon, HotspotX, HotspotY;
+        public nint Mask, Colours;
+    }
+
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial uint PrivateExtractIconsW(
+        string file, int index, int width, int height, nint* icons, int* ids, uint count, uint flags);
+    [LibraryImport("user32.dll", EntryPoint = "GetIconInfo")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetIconInfo(nint icon, out IconParts parts);
+    [LibraryImport("user32.dll")] private static partial int DestroyIcon(nint icon);
+    [LibraryImport("gdi32.dll")] private static partial int DeleteObject(nint thing);
 }

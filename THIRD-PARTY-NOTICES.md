@@ -13,12 +13,15 @@ Stellwerk itself is under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE), wh
 
 | File | By | Licence |
 |---|---|---|
-| `System.ServiceProcess.ServiceController.dll`, next to `Stellwerk.exe` | Microsoft, .NET Foundation and contributors | MIT, [full text](licenses/dotnet.txt) |
+| The parts of [.NET](https://github.com/dotnet/runtime) 11 that Stellwerk uses, inside `Stellwerk.exe` | Microsoft, .NET Foundation and contributors | MIT, [full text](licenses/dotnet.txt), and [what it contains by others](licenses/dotnet-third-party.txt) |
+| [C#/WinRT](https://github.com/microsoft/CsWinRT), inside `Stellwerk.exe` | Microsoft | MIT, [full text](licenses/CsWinRT.txt) |
+| `Microsoft.WindowsAppRuntime.Bootstrap.dll`, and inside `Stellwerk.exe` what connects it to WinUI and to Windows: [Windows App SDK](https://github.com/microsoft/WindowsAppSDK) 2.7 | Microsoft | [Microsoft Software License Terms](licenses/WindowsAppSDK.txt). They also apply to whoever uses Stellwerk, for this part |
 | The windows of the installer, in `Stellwerk.msi`: [WiX Toolset](https://github.com/wixtoolset/wix/tree/v5.0.2) 5.0.2 | .NET Foundation and contributors | [Microsoft Reciprocal License](https://github.com/wixtoolset/wix/blob/v5.0.2/LICENSE.TXT) |
 
-The .NET Desktop Runtime is not contained. The setup gets it from Microsoft when it is missing. The tests also use
-[xUnit](https://github.com/xunit/xunit) (Apache 2.0) and [Microsoft.NET.Test.Sdk](https://github.com/microsoft/vstest) (MIT). Neither becomes
-part of the program.
+The Windows App Runtime, which draws the window, is not contained. When it is missing, Stellwerk offers to get it with winget from Microsoft.
+Building uses an analyzer from [winappCli](https://github.com/microsoft/winappCli) (MIT). The tests also use
+[xUnit](https://github.com/xunit/xunit) (Apache 2.0) and [Microsoft.NET.Test.Sdk](https://github.com/microsoft/vstest) (MIT). None of these
+becomes part of the program.
 
 ## Started as separate programs
 

@@ -5,7 +5,7 @@ using Stellwerk.Core.Running;
 namespace Stellwerk.Home;
 
 /// <summary>The PC in four numbers: now, and after everything Stellwerk recommends is done.</summary>
-public sealed class Dashboard : Observable
+public sealed partial class Dashboard : Observable
 {
     const double Gigabyte = 1 << 30;
     /// <summary>Per second. Fewer are not worth a sentence.</summary>

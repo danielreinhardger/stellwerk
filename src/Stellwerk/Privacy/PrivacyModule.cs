@@ -4,7 +4,7 @@ using Stellwerk.Core.Privacy;
 namespace Stellwerk.Privacy;
 
 /// <summary>One part of noid-privacy, with its switch.</summary>
-public sealed class PrivacyModule : Entry
+public sealed partial class PrivacyModule : Entry
 {
     const string Robot = "\uE99A", Server = "\uE968", ShieldWithMark = "\uE730", SolidShield = "\uE83D", Wrench = "\uE90F";
     bool _isSelected;

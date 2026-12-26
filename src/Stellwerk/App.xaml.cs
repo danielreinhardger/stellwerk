@@ -1,4 +1,4 @@
-using System.Windows;
+using Microsoft.UI.Xaml;
 using Stellwerk.Common;
 using Stellwerk.Core;
 using Stellwerk.Core.Changes;
@@ -19,33 +19,52 @@ namespace Stellwerk;
 /// <summary>Puts the parts together. No other place creates them, so every dependency can be seen here.</summary>
 public partial class App : Application
 {
-    protected override void OnStartup(StartupEventArgs e)
-    {
-        base.OnStartup(e);
-        var ui = new DispatcherThread(Dispatcher);
-        var (log, messages, dialog, navigation) = (new ActivityLog(ui), new MessageBar(), new Dialog(), new Navigation());
-        DispatcherUnhandledException += (_, failure) =>
-        {
-            messages.Show(new("Something went wrong", failure.Exception.Message, Tone.Bad));
-            failure.Handled = MainWindow is { IsLoaded: true };     // without a window nobody could read it, so the program has to end
-        };
+    readonly WindowThread _thread;
+    readonly MessageBar _messages = new();
+    MainWindow? _window;
 
-        navigation.Items = CreatePages(ui, log, messages, dialog, navigation);
-        var shell = new ShellModel(navigation, messages, dialog, log);
-        MainWindow = new MainWindow(shell);
-        navigation.Go(PageId.Home);
-        MainWindow.Show();
-        Tidying.Follow(Dispatcher);
-        if (e.Args is [Screenshots.Switch, var folder, .. var look]) _ = TakeScreenshotsAsync(MainWindow, shell, folder, look);
+    public App(WindowThread thread)
+    {
+        _thread = thread;
+        thread.Failed += Tell;
+        UnhandledException += (_, failure) =>
+        {
+            Tell(failure.Exception);
+            failure.Handled = true;
+        };
+        if (HasContrastColours) RequestedTheme = ApplicationTheme.Light;
+        InitializeComponent();
     }
 
-    /// <param name="look">Light or Dark, then width and height. All of it can be left out.</param>
-    async Task TakeScreenshotsAsync(Window window, ShellModel shell, string folder, string[] look)
+    static bool HasContrastColours => Environment.GetCommandLineArgs() is [_, Screenshots.Switch, _, ContrastColours.Look, ..];
+
+    protected override void OnLaunched(LaunchActivatedEventArgs e)
     {
-        if (look is [var theme, ..]) ThemeMode = new(theme);
-        if (look is [_, var width, var height]) (window.Width, window.Height) = (int.Parse(width), int.Parse(height));
-        await new Screenshots(window, shell, folder).TakeAsync();
-        Shutdown();
+        if (HasContrastColours) ContrastColours.Use(Resources);
+        Observable.Window = _thread;
+        var (log, dialog, navigation) = (new ActivityLog(_thread), new Dialog(), new Navigation());
+        navigation.Items = CreatePages(_thread, log, _messages, dialog, navigation);
+        var shell = new ShellModel(navigation, _messages, dialog, log);
+        var window = new MainWindow(shell);
+        navigation.Go(PageId.Home);
+        window.Activate();
+        _window = window;
+        if (Environment.GetCommandLineArgs() is [_, Screenshots.Switch, var folder, .. var look])
+            TakeScreenshots(new(window, shell, folder), look);
+    }
+
+    static async void TakeScreenshots(Screenshots pictures, string[] look) => await pictures.TakeAsync(look);
+
+    /// <summary>In the window. As long as there is none, in a message of its own, and then the program ends.</summary>
+    void Tell(Exception failure)
+    {
+        if (_window is not null)
+        {
+            _messages.Show(new("Something went wrong", failure.Message, Tone.Bad));
+            return;
+        }
+        MessageBox.Tell("Stellwerk could not open its window. " + failure.Message);
+        Environment.Exit(1);
     }
 
     static IReadOnlyList<NavItem> CreatePages(IUiThread ui, ActivityLog log, MessageBar messages, Dialog dialog, INavigator navigator)

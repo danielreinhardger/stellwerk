@@ -4,12 +4,19 @@ using System.IO;
 namespace Stellwerk.Common;
 
 /// <summary>One line of the details below an entry.</summary>
-public sealed record Fact(string Label, string Text);
+/// <param name="Label">"" gives the text the whole line.</param>
+public sealed record Fact(string Label, string Text, Tone Tone = Tone.None)
+{
+    // Without "init", because the compiler for pages wants to be able to set whatever is public.
+    public string Label { get; } = Label;
+    public string Text { get; } = Text;
+    public Tone Tone { get; } = Tone;
+}
 
 /// <summary>
 /// The part of an entry that folds open. What it says is only looked up then, and in the background, because that can take a moment.
 /// </summary>
-public sealed class DetailsPane(Func<IReadOnlyList<Fact>> lookUp) : Observable
+public sealed partial class DetailsPane(Func<IReadOnlyList<Fact>> lookUp) : Observable
 {
     bool _isOpen;
     IReadOnlyList<Fact>? _facts;

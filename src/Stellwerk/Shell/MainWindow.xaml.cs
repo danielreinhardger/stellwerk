@@ -1,8 +1,14 @@
 using System.ComponentModel;
-using System.Windows;
-using System.Windows.Input;
-using System.Windows.Media;
+using System.Runtime.InteropServices;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Stellwerk.Common;
+using Windows.System;
+using WinRT;
+using WinRT.Interop;
 
 namespace Stellwerk.Shell;
 
@@ -10,72 +16,131 @@ namespace Stellwerk.Shell;
 public sealed record ShellModel(Navigation Navigation, MessageBar Messages, Dialog Dialog, ActivityLog Log);
 
 /// <summary>The frame around the pages: menu, page, message and dialog, and the keys that work everywhere.</summary>
-public partial class MainWindow : Window
+public sealed partial class MainWindow : Window
 {
-    const double WideMenu = 236, NarrowMenu = 48, NarrowBelow = 860;
-    /// <summary>A maximised window reaches past the edge of the screen.</summary>
-    static readonly Thickness MaximisedMargin = new(7);
+    const int WindowWidth = 1160, WindowHeight = 820, SmallestWidth = 620, SmallestHeight = 520;
 
     readonly ShellModel _shell;
+    readonly DialogHost _dialogs;
+    bool _mayClose;
 
     public MainWindow(ShellModel shell)
     {
         InitializeComponent();
-        DataContext = _shell = shell;
-        shell.Navigation.PropertyChanged += (_, _) => ShowPage();
-        SizeChanged += (_, _) => Menu.Width = ActualWidth < NarrowBelow ? NarrowMenu : WideMenu;
-        StateChanged += (_, _) => Root.Margin = WindowState == WindowState.Maximized ? MaximisedMargin : default;
+        _shell = shell;
+        _dialogs = new(shell.Dialog, Root);
+        Messages.Follow(shell);
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(Bar);
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "stellwerk.ico"));
+        PlaceOnScreen(WindowWidth, WindowHeight);
+        LimitSize();
+        // Another screen can have another scale.
+        Root.Loaded += (_, _) => Root.XamlRoot.Changed += (_, _) => LimitSize();
+        AddKeys();
+        Tidying.Follow(Root);
+
+        Menu.MenuItemsSource = Show.List(shell.Navigation.Items);
+        shell.Navigation.PropertyChanged += OnNavigated;
+        AppWindow.Closing += OnClosing;
     }
 
-    async void ShowPage()
+    /// <summary>For pictures of the window. Otherwise it follows Windows.</summary>
+    internal void Use(ElementTheme theme)
+    {
+        Root.RequestedTheme = theme;
+        AppWindow.TitleBar.PreferredTheme = theme == ElementTheme.Dark ? TitleBarTheme.Dark : TitleBarTheme.Light;
+    }
+
+    /// <summary>In the middle of the screen. Sizes are as in the pages, so they grow with the scale that is set in Windows.</summary>
+    internal void PlaceOnScreen(int width, int height)
+    {
+        var scale = Scale;
+        var screen = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
+        var (w, h) = (Math.Min((int)(width * scale), screen.Width), Math.Min((int)(height * scale), screen.Height));
+        AppWindow.MoveAndResize(new(screen.X + (screen.Width - w) / 2, screen.Y + (screen.Height - h) / 2, w, h));
+    }
+
+    /// <summary>With As, because the native program would otherwise leave this type out and see something else here.</summary>
+    void LimitSize()
+    {
+        var frame = AppWindow.Presenter.As<OverlappedPresenter>();
+        (frame.PreferredMinimumWidth, frame.PreferredMinimumHeight) = ((int)(SmallestWidth * Scale), (int)(SmallestHeight * Scale));
+    }
+
+    double Scale => GetDpiForWindow(WindowNative.GetWindowHandle(this)) / 96.0;
+
+    [LibraryImport("user32.dll")] private static partial uint GetDpiForWindow(nint window);
+
+    async void OnNavigated(object? sender, PropertyChangedEventArgs e)
     {
         if (_shell.Navigation.Selected is not { } item) return;
+        Menu.SelectedItem = item;
+        var movesFocus = HasOldFocus;
+        _shell.Messages.IsRaised = false;       // the new page says so when it has a bar of its own
         Host.Content = item.Page.View;
-        Motion.Play(Slide, TranslateTransform.YProperty, 28, 0, 260);
-        Motion.Play(Host, OpacityProperty, 0, 1, 180);
+        if (movesFocus) (Menu.ContainerFromMenuItem(item) as Control)?.Focus(FocusState.Programmatic);
         await item.VisitAsync();
     }
 
-    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    /// <summary>
+    /// True for whoever goes to another page by a key or a link. The focus is then on something that goes away with the page, or still on
+    /// the entry of the page before.
+    /// </summary>
+    bool HasOldFocus
     {
-        base.OnPreviewKeyDown(e);
-        e.Handled |= _shell.Dialog.Question is null ? HandlePageKey(e.Key) : HandleDialogKey(e.Key);
-    }
-
-    bool HandleDialogKey(Key key)
-    {
-        if (key != Key.Escape) return false;
-        _shell.Dialog.Answer(false);
-        return true;
-    }
-
-    bool HandlePageKey(Key key)
-    {
-        if (key == Key.F5)
+        get
         {
-            _ = _shell.Navigation.Selected?.Page.Model.LoadAsync();
-            return true;
+            var element = Root.IsLoaded ? FocusManager.GetFocusedElement(Root.XamlRoot) as DependencyObject : null;
+            while (element is not null && element != Host && element is not NavigationViewItem)
+                element = VisualTreeHelper.GetParent(element);
+            return element is not null;
         }
-        if (Keyboard.Modifiers != ModifierKeys.Control) return false;
-        var number = key - Key.D1;
-        if (number >= 0 && number < _shell.Navigation.Items.Count)
-        {
-            _shell.Navigation.Selected = _shell.Navigation.Items[number];
-            return true;
-        }
-        if (key != Key.F || Host.Content is not ISearchable page) return false;
-        page.FocusSearch();
-        return true;
     }
 
-    protected override async void OnClosing(CancelEventArgs e)
+    void OnSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs e)
     {
-        base.OnClosing(e);
-        if (!_shell.Messages.IsBusy) return;
+        if (e.SelectedItem is NavItem item) _shell.Navigation.Selected = item;
+    }
+
+    void OnPaneToggle(TitleBar sender, object e) => Menu.IsPaneOpen = !Menu.IsPaneOpen;
+
+    /// <summary>A number, or a sign for anything else.</summary>
+    internal static InfoBadge? Mark(string badge) =>
+        badge == "" ? null
+        : int.TryParse(badge, out var number) ? new() { Value = number }
+        : new() { Style = (Style)Application.Current.Resources["CriticalIconInfoBadgeStyle"] };
+
+    void AddKeys()
+    {
+        AddKey(VirtualKey.F5, VirtualKeyModifiers.None, () => _ = _shell.Navigation.Selected?.Page.Model.LoadAsync());
+        AddKey(VirtualKey.F, VirtualKeyModifiers.Control, () => (Host.Content as ISearchable)?.FocusSearch());
+        for (var n = 0; n < _shell.Navigation.Items.Count; n++)
+        {
+            var page = _shell.Navigation.Items[n];
+            AddKey(VirtualKey.Number1 + n, VirtualKeyModifiers.Control, () => _shell.Navigation.Selected = page);
+        }
+    }
+
+    void AddKey(VirtualKey key, VirtualKeyModifiers modifiers, Action action)
+    {
+        var accelerator = new KeyboardAccelerator { Key = key, Modifiers = modifiers };
+        accelerator.Invoked += (_, e) =>
+        {
+            e.Handled = true;
+            if (_shell.Dialog.Question is null) action();
+        };
+        Root.KeyboardAccelerators.Add(accelerator);
+    }
+
+    async void OnClosing(AppWindow sender, AppWindowClosingEventArgs e)
+    {
+        if (_mayClose || !_shell.Messages.IsBusy) return;
         e.Cancel = true;
         var question = new Question("Close while Stellwerk is working?",
             "What Windows asked you to approve goes on in the background. Any other step would stay unfinished. "
             + "All of it is recorded and can be undone.", "Close anyway", []);
-        if (await _shell.Dialog.AskAsync(question)) Application.Current.Shutdown();
+        _mayClose = await _shell.Dialog.AskAsync(question);
+        if (_mayClose) Close();
     }
 }
