@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows.Media;
 using Stellwerk.Core.Apps;
+using Stellwerk.Core.Pc;
 
 namespace Stellwerk.Common;
 
@@ -19,9 +20,7 @@ static class ProgramIcon
     static ImageSource? FromShortcut(string program)
     {
         if (ShortcutTo(program) is not { } link) return null;
-        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
-        var shortcut = shell.CreateShortcut(link);
-        string icon = shortcut.IconLocation, target = shortcut.TargetPath;
+        var (icon, target) = Shortcut.Read(link);
         var hasOwnIcon = !icon.StartsWith(',');     // only ",0" means the icon of the target
         return (hasOwnIcon ? IconFile.Read(icon) : null) ?? (target != "" ? IconFile.Read(target) : null);
     }

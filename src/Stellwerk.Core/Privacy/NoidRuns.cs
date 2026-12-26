@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
 using Stellwerk.Core.Common;
 
 namespace Stellwerk.Core.Privacy;
@@ -25,8 +26,11 @@ sealed class NoidRuns(string folder)
 
     public void Finish(string id, Run run, string? backup) => Save(id, run with { Backup = backup, End = DateTime.UtcNow });
 
-    void Save(string id, Run run) =>
-        SafeFile.Write(FileOf(id) ?? throw new InvalidOperationException("This run has no time."), Json.Write(run));
+    void Save(string id, Run run)
+    {
+        var file = FileOf(id) ?? throw new InvalidOperationException("This run has no time.");
+        SafeFile.Write(file, Json.Write(run, PrivacyJson.Default.Run));
+    }
 
     /// <summary>
     /// The backup of a run, or null when there is none that surely belongs to it and to this user.
@@ -59,10 +63,14 @@ sealed class NoidRuns(string folder)
     }
 
     Dictionary<string, Run> Read() => !Directory.Exists(folder) ? [] : Directory.EnumerateFiles(folder, "*.json")
-        .ToDictionary(file => file, file => Json.Read<Run>(File.ReadAllText(file)), StringComparer.OrdinalIgnoreCase);
+        .ToDictionary(file => file, file => Json.Read(File.ReadAllText(file), PrivacyJson.Default.Run), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Null when the id is no time, because it becomes a file name.</summary>
     string? FileOf(string id) => DateTime.TryParse(id, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var time)
         ? Path.Combine(folder, FormattableString.Invariant($"{time.Ticks}.json"))
         : null;
 }
+
+[JsonSourceGenerationOptions(WriteIndented = true, PropertyNameCaseInsensitive = true, UseStringEnumConverter = true)]
+[JsonSerializable(typeof(NoidRuns.Run))]
+sealed partial class PrivacyJson : JsonSerializerContext;

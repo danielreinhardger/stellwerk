@@ -29,5 +29,5 @@ public sealed record ProgramRule(string Process, string Name, string What, strin
 
 public static class ProgramCatalog
 {
-    public static IReadOnlyList<ProgramRule> Rules { get; } = Json.Resource<List<ProgramRule>>("background.json");
+    public static IReadOnlyList<ProgramRule> Rules { get; } = Json.Resource("background.json", RunningJson.Default.ListProgramRule);
 }

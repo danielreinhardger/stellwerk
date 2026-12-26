@@ -54,3 +54,7 @@ public sealed class ChangeSet
 
     [JsonIgnore] public bool CanUndo => Undone is null && Items.Exists(i => i.IsActive);
 }
+
+[JsonSourceGenerationOptions(WriteIndented = true, PropertyNameCaseInsensitive = true, UseStringEnumConverter = true)]
+[JsonSerializable(typeof(ChangeSet))]
+sealed partial class ChangesJson : JsonSerializerContext;

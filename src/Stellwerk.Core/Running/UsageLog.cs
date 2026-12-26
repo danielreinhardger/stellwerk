@@ -17,7 +17,7 @@ public sealed class UsageLog(string file)
     const int KeepPerEntry = 8;
     static readonly TimeSpan SameUse = TimeSpan.FromMinutes(3), BetweenSaves = TimeSpan.FromMinutes(1);
 
-    sealed class Notes
+    internal sealed class Notes
     {
         public DateTime Since { get; set; } = DateTime.Now;
         public Dictionary<string, List<Use>> Uses { get; set; } = [];
@@ -64,14 +64,14 @@ public sealed class UsageLog(string file)
         {
             if (!_changed || !now && DateTime.UtcNow - _saved < BetweenSaves) return;
             (_changed, _saved) = (false, DateTime.UtcNow);
-            try { SafeFile.Write(file, Json.Write(_notes.Value)); }
+            try { SafeFile.Write(file, Json.Write(_notes.Value, RunningJson.Default.Notes)); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* only notes */ }
         }
     }
 
     static Notes Load(string file)
     {
-        try { return File.Exists(file) ? Json.Read<Notes>(File.ReadAllText(file)) : new(); }
+        try { return File.Exists(file) ? Json.Read(File.ReadAllText(file), RunningJson.Default.Notes) : new(); }
         catch (Exception e) when (e is JsonException or IOException or InvalidDataException or UnauthorizedAccessException)
         {
             return new();       // only notes, so starting over is fine

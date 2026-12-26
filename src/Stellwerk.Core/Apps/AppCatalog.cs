@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Stellwerk.Core.Common;
 
 namespace Stellwerk.Core.Apps;
@@ -7,9 +8,13 @@ namespace Stellwerk.Core.Apps;
 /// <param name="StoreId">Where to get it back. Null when the Store does not offer it.</param>
 public sealed record AppRule(string Package, string Label, string Why, string? StoreId, bool Recommended = false);
 
+[JsonSourceGenerationOptions(WriteIndented = true, PropertyNameCaseInsensitive = true, UseStringEnumConverter = true)]
+[JsonSerializable(typeof(List<AppRule>))]
+sealed partial class AppsJson : JsonSerializerContext;
+
 public static class AppCatalog
 {
-    public static IReadOnlyList<AppRule> Rules { get; } = Json.Resource<List<AppRule>>("apps.json");
+    public static IReadOnlyList<AppRule> Rules { get; } = Json.Resource("apps.json", AppsJson.Default.ListAppRule);
 
     public static AppRule? RuleFor(string package) =>
         Rules.FirstOrDefault(r => r.Package.Equals(package, StringComparison.OrdinalIgnoreCase));

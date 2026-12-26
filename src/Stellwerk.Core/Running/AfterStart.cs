@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using Stellwerk.Core.Common;
 using Stellwerk.Core.Pc;
 
@@ -14,20 +15,20 @@ public sealed class StartNotes(DataFolder data)
     /// <summary>Keys from <see cref="Closable"/>. Empty until the user has chosen something.</summary>
     public HashSet<string> Chosen
     {
-        get => (Read<List<string>>(data.AfterStartChoice) ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        set => SafeFile.Write(data.AfterStartChoice, Json.Write(value.Order().ToList()));
+        get => (Read(data.AfterStartChoice, RunningJson.Default.ListString) ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        set => SafeFile.Write(data.AfterStartChoice, Json.Write(value.Order().ToList(), RunningJson.Default.ListString));
     }
 
     /// <summary>Null when there was no run yet.</summary>
     public StartReport? Last
     {
-        get => Read<StartReport>(data.AfterStartReport);
-        set => SafeFile.Write(data.AfterStartReport, Json.Write(value));
+        get => Read(data.AfterStartReport, RunningJson.Default.StartReport);
+        set => SafeFile.Write(data.AfterStartReport, Json.Write(value!, RunningJson.Default.StartReport));
     }
 
-    static T? Read<T>(string file) where T : class
+    static T? Read<T>(string file, JsonTypeInfo<T> type) where T : class
     {
-        try { return File.Exists(file) ? Json.Read<T>(File.ReadAllText(file)) : null; }
+        try { return File.Exists(file) ? Json.Read(File.ReadAllText(file), type) : null; }
         catch (Exception e) when (e is JsonException or IOException or InvalidDataException or UnauthorizedAccessException) { return null; }
     }
 }

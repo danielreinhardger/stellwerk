@@ -12,7 +12,7 @@ public sealed class Journal(string folder)
 
     public void Save(ChangeSet set)
     {
-        if (set.Journaled) SafeFile.Write(FileOf(set), Json.Write(set));
+        if (set.Journaled) SafeFile.Write(FileOf(set), Json.Write(set, ChangesJson.Default.ChangeSet));
     }
 
     /// <summary>Drops the record of a run that changed nothing.</summary>
@@ -40,7 +40,7 @@ public sealed class Journal(string folder)
     static ChangeSet Read(string file)
     {
         if (LocalPath.IsLink(file) || new FileInfo(file).Length > LargestRecord) throw new InvalidDataException("Not one of our records");
-        var set = Json.Read<ChangeSet>(File.ReadAllText(file));
+        var set = Json.Read(File.ReadAllText(file), ChangesJson.Default.ChangeSet);
         if (set.Items is null || set.Items.Exists(i => i?.Data is null)) throw new InvalidDataException("Incomplete record");
         set.Id = Path.GetFileNameWithoutExtension(file);
         return set;

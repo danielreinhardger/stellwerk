@@ -29,7 +29,7 @@ public sealed class ScheduledTask(
             try
             {
                 var task = Folder().GetTask(name);
-                return task.Enabled && IsFromAdministrator((string)task.GetSecurityDescriptor(OwnerInformation));
+                return task.GetEnabled() && IsFromAdministrator(task.GetSecurityDescriptor(OwnerInformation));
             }
             catch (Exception e) when (e is FileNotFoundException or COMException or UnauthorizedAccessException) { return false; }
         }
@@ -39,19 +39,23 @@ public sealed class ScheduledTask(
     {
         get
         {
-            try { return !IsFromAdministrator((string)Folder().GetTask(name).GetSecurityDescriptor(OwnerInformation)); }
+            try { return !IsFromAdministrator(Folder().GetTask(name).GetSecurityDescriptor(OwnerInformation)); }
             catch (FileNotFoundException) { return false; }
         }
     }
 
     /// <summary>The id of the user it runs for. Null when there is no such task, or this user may not know about it.</summary>
-    public string? Owner => IsEnabled ? OwnerIn((string)Folder().GetTask(name).Xml) : null;
+    public string? Owner => IsEnabled ? OwnerIn(Folder().GetTask(name).GetXml()) : null;
 
     internal static string? OwnerIn(string xml) =>
         XDocument.Parse(xml).Descendants().FirstOrDefault(e => e.Name.LocalName == "Principal")
             ?.Elements().FirstOrDefault(e => e.Name.LocalName == "UserId")?.Value;
 
-    public void Run(string argument) => Folder().GetTask(name).Run(argument);
+    public void Run(string argument)
+    {
+        try { Folder().GetTask(name).Run(argument); }
+        catch (Exception e) when (ComClass.Explain(e) is { } explained) { throw explained; }
+    }
 
     public void Delete()
     {
@@ -62,6 +66,7 @@ public sealed class ScheduledTask(
             folder.DeleteTask(name, 0);
         }
         catch (FileNotFoundException) { /* there is none */ }
+        catch (Exception e) when (ComClass.Explain(e) is { } explained) { throw explained; }
     }
 
     public void Register(string program)
@@ -72,7 +77,8 @@ public sealed class ScheduledTask(
             throw new InvalidOperationException("This only works with the installed app. Install Stellwerk first.");
         if (IsForeign) Delete();        // replacing it would leave it to whoever added it
         var logon = userId is null ? ServiceAccount : WhileSignedIn;
-        Folder().RegisterTask(name, Xml(program), CreateOrUpdate, userId ?? "SYSTEM", null, logon, Rights);
+        try { Folder().RegisterTask(name, Xml(program), CreateOrUpdate, userId ?? "SYSTEM", null, logon, Rights); }
+        catch (Exception e) when (ComClass.Explain(e) is { } explained) { throw explained; }
     }
 
     public string Xml(string program) => $"""
@@ -98,10 +104,10 @@ public sealed class ScheduledTask(
         ? "<UserId>S-1-5-18</UserId><RunLevel>HighestAvailable</RunLevel>"
         : $"<UserId>{SecurityElement.Escape(userId)}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel>";
 
-    static dynamic Folder()
+    static ITaskFolder Folder()
     {
-        dynamic scheduler = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service")!)!;
-        scheduler.Connect();
+        var scheduler = (ITaskService)ComClass.Create(ITaskService.Kind, "Schedule.Service");
+        scheduler.Connect(null, null, null, null);      // this PC, as the user who runs this program
         return scheduler.GetFolder(@"\");
     }
 }

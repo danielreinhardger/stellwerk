@@ -21,6 +21,12 @@ public sealed record RegistryItem(string Key, string Name, string? Data)
         !Key.StartsWith(User, StringComparison.OrdinalIgnoreCase) || IsPolicy;
 }
 
+/// <summary>For values inside an undo record. Undo compares these texts, so they have none of the options that files have.</summary>
+[JsonSerializable(typeof(string[]))]
+[JsonSerializable(typeof(List<string>))]
+[JsonSerializable(typeof(List<RegistryItem>))]
+sealed partial class RegistryJson : JsonSerializerContext;
+
 /// <summary>The registry as one user sees it.</summary>
 /// <param name="userId">Whose settings HKCU means. The elevated helper runs under another account, so it has to know. Null = own.</param>
 public sealed class RegistryValues(string? userId = null)
@@ -39,7 +45,7 @@ public sealed class RegistryValues(string? userId = null)
             RegistryValueKind.QWord => $"qword:{(ulong)(long)data}",
             RegistryValueKind.String => "text:" + data,
             RegistryValueKind.ExpandString => "expand:" + data,
-            RegistryValueKind.MultiString => "list:" + JsonSerializer.Serialize((string[])data),
+            RegistryValueKind.MultiString => "list:" + JsonSerializer.Serialize((string[])data, RegistryJson.Default.StringArray),
             RegistryValueKind.Binary => "binary:" + Convert.ToHexString((byte[])data),
             var other => throw new InvalidOperationException($"{item.Name} has a kind that cannot be saved ({other})."),
         };
@@ -94,7 +100,7 @@ public sealed class RegistryValues(string? userId = null)
             "qword" => ((long)ulong.Parse(content, CultureInfo.InvariantCulture), RegistryValueKind.QWord),
             "text" => (content, RegistryValueKind.String),
             "expand" => (content, RegistryValueKind.ExpandString),
-            "list" => (JsonSerializer.Deserialize<string[]>(content)!, RegistryValueKind.MultiString),
+            "list" => (JsonSerializer.Deserialize(content, RegistryJson.Default.StringArray)!, RegistryValueKind.MultiString),
             "binary" => (Convert.FromHexString(content), RegistryValueKind.Binary),
             _ => throw new FormatException($"Unknown value {text}"),
         };

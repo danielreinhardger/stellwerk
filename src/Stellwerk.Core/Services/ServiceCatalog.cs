@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Stellwerk.Core.Common;
 
 namespace Stellwerk.Core.Services;
@@ -23,9 +24,13 @@ public sealed record ServiceRule(string Name, string Target, string Lose, bool R
 /// <summary>A service that looks like a candidate but stays as it is, and why.</summary>
 public sealed record KeepRule(string Name, string Why);
 
+[JsonSourceGenerationOptions(WriteIndented = true, PropertyNameCaseInsensitive = true, UseStringEnumConverter = true)]
+[JsonSerializable(typeof(ServiceCatalog))]
+sealed partial class ServicesJson : JsonSerializerContext;
+
 public sealed record ServiceCatalog(List<ServiceRule> Trim, List<KeepRule> Keep)
 {
-    public static ServiceCatalog Default { get; } = Json.Resource<ServiceCatalog>("services.json");
+    public static ServiceCatalog Default { get; } = Json.Resource("services.json", ServicesJson.Default.ServiceCatalog);
 
     public ServiceRule? RuleFor(string service) => Trim.Find(r => r.Name.Equals(service, StringComparison.OrdinalIgnoreCase));
 

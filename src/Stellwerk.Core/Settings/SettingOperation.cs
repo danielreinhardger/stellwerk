@@ -18,8 +18,8 @@ public sealed class SettingOperation(IReadOnlyList<SettingRule>? catalog = null)
         new() { Op = Id, Target = rule.Id, Label = rule.Title, After = Write(rule.Values) };
 
     /// <summary>Undo compares these texts, so their format must stay as it is.</summary>
-    public static string Write(List<RegistryItem> values) => JsonSerializer.Serialize(values);
-    static List<RegistryItem> Parse(string text) => JsonSerializer.Deserialize<List<RegistryItem>>(text)!;
+    public static string Write(List<RegistryItem> values) => JsonSerializer.Serialize(values, RegistryJson.Default.ListRegistryItem);
+    static List<RegistryItem> Parse(string text) => JsonSerializer.Deserialize(text, RegistryJson.Default.ListRegistryItem)!;
 
     public override string Name => Id;
     public override bool NeedsAdmin(ChangeItem item) => Parse(item.After!).Exists(v => v.NeedsAdmin);
@@ -41,7 +41,8 @@ public sealed class SettingOperation(IReadOnlyList<SettingRule>? catalog = null)
         {
             _ = Checked(item, item.Before!);        // what undo would refuse must not be replaced in the first place
             item.Data[User] = Account.Me;
-            item.Data[NewKeys] = JsonSerializer.Serialize(new RegistryValues().MissingKeys(Parse(item.After!)));
+            item.Data[NewKeys] = JsonSerializer.Serialize(new RegistryValues().MissingKeys(Parse(item.After!)),
+                RegistryJson.Default.ListString);
         }
     }
 
@@ -58,7 +59,7 @@ public sealed class SettingOperation(IReadOnlyList<SettingRule>? catalog = null)
     public override void Undo(ChangeItem item, StepProgress progress)
     {
         Put(item, Checked(item, item.Before!));
-        var created = JsonSerializer.Deserialize<List<string>>(item.Data.GetValueOrDefault(NewKeys) ?? "[]")!;
+        var created = JsonSerializer.Deserialize(item.Data.GetValueOrDefault(NewKeys) ?? "[]", RegistryJson.Default.ListString)!;
         // Longest first, so a parent is empty by the time it is looked at.
         foreach (var key in created.Where(key => IsPartOfRule(item, key)).OrderByDescending(key => key.Length))
             RegistryOf(item).RemoveIfEmpty(key);

@@ -1,6 +1,6 @@
 using System.Diagnostics.Eventing.Reader;
-using System.Runtime.InteropServices;
 using Microsoft.Win32;
+using Stellwerk.Core.Pc;
 
 namespace Stellwerk.Core.Updates;
 
@@ -18,16 +18,22 @@ public static class WindowsUpdate
     /// <summary>Asks Microsoft, which can take 40 seconds.</summary>
     public static WindowsUpdateState Read()
     {
-        dynamic searcher = ((dynamic)Create("Microsoft.Update.Session")).CreateUpdateSearcher();
+        try { return Ask(); }
+        catch (Exception e) when (ComClass.Explain(e) is { } explained) { throw explained; }
+    }
+
+    static WindowsUpdateState Ask()
+    {
+        var searcher = ((IUpdateSession)ComClass.Create(IUpdateSession.Kind, "Microsoft.Update.Session")).CreateUpdateSearcher();
         var errors = LastErrors();
         var pending = new List<PendingUpdate>();
-        foreach (dynamic update in searcher.Search("IsInstalled=0 and IsHidden=0").Updates)
+        var found = searcher.Search("IsInstalled=0 and IsHidden=0").GetUpdates();
+        for (var n = 0; n < found.GetCount(); n++)
         {
-            string id = update.Identity.UpdateID;
-            string title = update.Title;
-            pending.Add(new(title, (bool)update.BrowseOnly, errors.GetValueOrDefault(id)));
+            var update = (IUpdate3)found.GetItem(n);
+            pending.Add(new(update.GetTitle(), update.GetBrowseOnly(), errors.GetValueOrDefault(update.GetIdentity().GetUpdateId())));
         }
-        bool reboot = ((dynamic)Create("Microsoft.Update.SystemInfo")).RebootRequired;
+        var reboot = ((ISystemInformation)ComClass.Create(ISystemInformation.Kind, "Microsoft.Update.SystemInfo")).GetRebootRequired();
         return new(pending, reboot, Build());
     }
 
@@ -74,7 +80,4 @@ public static class WindowsUpdate
         }
         return errors;
     }
-
-    static object Create(string programId) =>
-        Activator.CreateInstance(Type.GetTypeFromProgID(programId) ?? throw new COMException($"{programId} is not available."))!;
 }

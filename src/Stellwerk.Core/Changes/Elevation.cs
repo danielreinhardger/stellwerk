@@ -53,7 +53,7 @@ public sealed class UacElevator(string plansFolder) : IElevator
         }
         Directory.CreateDirectory(plansFolder);
         var files = new HandOver(Path.Combine(plansFolder, $"{Guid.NewGuid():N}.json"), HandOver.UsualAnswers);
-        var content = Encoding.UTF8.GetBytes(Json.Write(plan));
+        var content = Encoding.UTF8.GetBytes(Json.Write(plan, ChangesJson.Default.ChangeSet));
         await File.WriteAllBytesAsync(files.Plan, content);
         try
         {
@@ -92,7 +92,7 @@ public sealed class UacElevator(string plansFolder) : IElevator
     }
 
     static async Task<ChangeSet> ResultAsync(HandOver files) => File.Exists(files.Result)
-        ? Json.Read<ChangeSet>(await File.ReadAllTextAsync(files.Result))
+        ? Json.Read(await File.ReadAllTextAsync(files.Result), ChangesJson.Default.ChangeSet)
         : throw new InvalidOperationException("The elevated helper ended without a result. Check the current state before you continue.");
 
     static void TakeOver(ChangeSet plan, ChangeSet result)
@@ -121,7 +121,7 @@ public static class ElevatedHelper
         if (!files.IsNew) throw new InvalidOperationException("The window gives every plan a name of its own.");
         ProtectedFolder.CreateFor(Account.SignedIn, files.Folder);
         ForgetOldAnswers(files.Answers);
-        var set = Json.Read<ChangeSet>(Encoding.UTF8.GetString(content));
+        var set = Json.Read(Encoding.UTF8.GetString(content), ChangesJson.Default.ChangeSet);
         var steps = new StepRunner(operations);
         using var log = new LogFile(files.Log);
         foreach (var item in set.Items)
@@ -129,7 +129,8 @@ public static class ElevatedHelper
             // The window does these itself. A plan that has one was made by something else, to get it run with these rights.
             if (steps.NeedsAdmin(item)) steps.Run(item, direction, log);
             else (item.Status, item.Message) = (ItemStatus.Failed, "This needs no administrator rights, so it was refused.");
-            File.WriteAllText(files.Result, Json.Write(set));       // after every step, so it survives a crash halfway through
+            // After every step, so it survives a crash halfway through.
+            File.WriteAllText(files.Result, Json.Write(set, ChangesJson.Default.ChangeSet));
         }
         return Finished;
     }

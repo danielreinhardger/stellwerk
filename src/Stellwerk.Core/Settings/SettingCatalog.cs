@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Stellwerk.Core.Changes;
 using Stellwerk.Core.Common;
 using Stellwerk.Core.Pc;
@@ -21,10 +22,14 @@ public sealed record SettingRule(string Id, string Title, string What, string Gr
     public bool ReplacesPolicy() => Compare().Any(v => v.Goal.IsPolicy && v.Now.Data is not null && v.Now.Data != v.Goal.Data);
 }
 
+[JsonSourceGenerationOptions(WriteIndented = true, PropertyNameCaseInsensitive = true, UseStringEnumConverter = true)]
+[JsonSerializable(typeof(List<SettingRule>))]
+sealed partial class SettingsJson : JsonSerializerContext;
+
 /// <summary>Never remove an entry from settings.json: undo needs it.</summary>
 public static class SettingCatalog
 {
-    public static IReadOnlyList<SettingRule> Rules { get; } = Json.Resource<List<SettingRule>>("settings.json");
+    public static IReadOnlyList<SettingRule> Rules { get; } = Json.Resource("settings.json", SettingsJson.Default.ListSettingRule);
 
     /// <summary>Settings that Stellwerk made and something else has changed since.</summary>
     public static List<SettingRule> ChangedBack(ChangeHistory history)

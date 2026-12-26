@@ -16,7 +16,8 @@ public class ElevatedHelperTests : TemporaryFolder
 
     const string OneRun = "0123456789abcdef0123456789abcdef";
 
-    string WritePlan(params ChangeItem[] items) => Write(OneRun + ".json", Json.Write(new ChangeSet { Items = [.. items] }));
+    string WritePlan(params ChangeItem[] items) => Write(OneRun + ".json", Text(items));
+    static string Text(params ChangeItem[] items) => Json.Write(new() { Items = [.. items] }, ChangesJson.Default.ChangeSet);
 
     static ChangeItem Item(string target)
     {
@@ -28,7 +29,7 @@ public class ElevatedHelperTests : TemporaryFolder
     int Run(Direction direction, string plan, string? checksum = null) =>
         ElevatedHelper.Run(direction, plan, checksum ?? Checksum.OfFile(plan), [_operation], In("answers"));
 
-    ChangeSet Result => Json.Read<ChangeSet>(File.ReadAllText(In("answers", OneRun, "result.json")));
+    ChangeSet Result => Json.Read(File.ReadAllText(In("answers", OneRun, "result.json")), ChangesJson.Default.ChangeSet);
 
     [Fact]
     public void Helper_runs_the_plan_and_reports_back()
@@ -104,7 +105,7 @@ public class ElevatedHelperTests : TemporaryFolder
     [InlineData("app.json")]
     public void A_plan_only_gets_a_folder_of_its_own(string name)
     {
-        var plan = Write(name, Json.Write(new ChangeSet { Items = [Item("a")] }));
+        var plan = Write(name, Text(Item("a")));
         Assert.Throws<InvalidOperationException>(() => Run(Direction.Apply, plan));
         Assert.Equal("1", _operation.State["a"]);
         Assert.False(Directory.Exists(In("answers")));

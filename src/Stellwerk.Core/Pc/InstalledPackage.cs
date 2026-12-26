@@ -12,8 +12,7 @@ public sealed partial class InstalledPackage
     readonly IPackage _package;
     readonly IPackageId _id;
 
-    /// <summary>These calls need COM, which a thread of .NET does not always have ready.</summary>
-    static InstalledPackage() => Marshal.ThrowExceptionForHR(CoIncrementMTAUsage(out _));
+    static InstalledPackage() => ComClass.KeepReady();
 
     InstalledPackage(IPackage package) => (_package, _id) = (package, package.GetId());
 
@@ -86,7 +85,7 @@ public sealed partial class InstalledPackage
         var result = work.GetResults();
         if (Marshal.GetExceptionForHR(result.GetExtendedErrorCode()) is not { } error) return;
         var reason = result.GetErrorText();
-        throw new InvalidOperationException(string.IsNullOrWhiteSpace(reason) ? error.Message : reason);
+        throw new InvalidOperationException(string.IsNullOrWhiteSpace(reason) ? (ComClass.Explain(error) ?? error).Message : reason);
     }
 
     static void WaitFor(IAsyncInfo work)
@@ -100,7 +99,6 @@ public sealed partial class InstalledPackage
         return manager;
     }
 
-    [LibraryImport("combase.dll")] private static partial int CoIncrementMTAUsage(out nint cookie);
     [LibraryImport("combase.dll")]
     private static partial int RoActivateInstance([MarshalUsing(typeof(HString))] string type, out IPackageManager made);
     [LibraryImport("shcore.dll")]
