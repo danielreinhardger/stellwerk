@@ -54,11 +54,14 @@ public sealed class ServiceUsers(IEnumerable<IdleRule> rules)
         /// <summary>So that no program is asked twice.</summary>
         readonly Dictionary<int, IReadOnlySet<string>?> _modules = [];
 
+        /// <summary>Several services want to know the same about the network, and each time that takes longer than all the rest.</summary>
+        readonly Lazy<bool> _isVpnConnected = new(IsVpnConnected), _isConnectionShared = new(IsConnectionShared);
+
         /// <summary>A user that is no program, or null.</summary>
         public string? Special(IdleRule rule) =>
-            rule.Vpn && IsVpnConnected() ? "a connected VPN"
+            rule.Vpn && _isVpnConnected.Value ? "a connected VPN"
             : rule.VirtualMachine && IsVirtualMachineRunning() ? "a running virtual machine"
-            : rule.Sharing && IsConnectionShared() ? "a shared internet connection"
+            : rule.Sharing && _isConnectionShared.Value ? "a shared internet connection"
             : null;
 
         public ProcessEntry? UserOf(WatchedService service)
