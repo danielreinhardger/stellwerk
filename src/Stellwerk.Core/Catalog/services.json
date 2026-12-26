@@ -23,6 +23,8 @@
       "idle": { "virtualMachine": true, "sharing": true, "processes": ["wsl", "wslg", "wslhost", "wslrelay", "vmmemWSL", "dockerd", "containerd"] } },
     { "name": "PhoneSvc", "target": "Manual", "for": "For phone calls on this PC.", "back": "Starts again when Windows or an app for calls asks for it.", "glyph": "E717", "lose": "Nothing. It starts when Windows or an app for calls asks for it.",
       "idle": { "processes": ["PhoneExperienceHost", "YourPhone"], "modules": ["VoipRT.dll", "PhoneProviders.dll"] } },
+    { "name": "ShellHWDetection", "target": "Manual", "for": "AutoPlay for drives, cameras and other devices that you plug in.", "back": "Starts again when Windows asks for it.", "glyph": "E88E", "lose": "AutoPlay may not react to a new device until Windows starts it again. The device itself works.",
+      "idle": {} },
     { "name": "GameInputRedistService", "target": "Manual", "recommended": true, "picture": "%SystemRoot%\\System32\\joy.cpl", "title": "GameInput", "for": "Reads controllers in games.", "back": "Starts again with the next game that needs it.", "glyph": "E7FC", "lose": "Nothing. It starts when a game or controller needs it.",
       "idle": { "modules": ["GameInput.dll", "GameInputRedist.dll"] } },
     { "name": "ClickToRunSvc", "target": "Manual", "for": "Updates Office.", "back": "Starts again with Office.", "glyph": "E895", "lose": "Office only updates while an Office app is open. Office updates tend to set this back.",

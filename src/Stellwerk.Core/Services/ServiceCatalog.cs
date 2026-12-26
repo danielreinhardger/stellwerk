@@ -3,7 +3,7 @@ using Stellwerk.Core.Common;
 
 namespace Stellwerk.Core.Services;
 
-/// <summary>Signs that a service is in use.</summary>
+/// <summary>Signs that a service is in use. Without any, it only counts as used while it works.</summary>
 /// <param name="Processes">One of these programs runs.</param>
 /// <param name="Modules">Any other process has loaded one of these client DLLs.</param>
 /// <param name="Vpn">A VPN is connected.</param>

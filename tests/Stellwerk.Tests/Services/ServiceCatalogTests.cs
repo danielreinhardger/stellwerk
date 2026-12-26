@@ -7,6 +7,9 @@ public class ServiceCatalogTests
 {
     static readonly ServiceCatalog Catalog = ServiceCatalog.Default;
 
+    /// <summary>May be stopped although nothing shows who uses it: all that anyone can miss is a window of AutoPlay.</summary>
+    const string WithoutSigns = "ShellHWDetection";
+
     [Fact]
     public void Never_touches_critical_services()
     {
@@ -33,7 +36,8 @@ public class ServiceCatalogTests
         Assert.All(Catalog.OnDemand, rule =>
         {
             Assert.Equal(StartType.Manual, rule.Target);
-            Assert.True(rule.Idle!.Vpn || rule.Idle.VirtualMachine || rule.Idle.Processes?.Length > 0 || rule.Idle.Modules?.Length > 0);
+            Assert.True(rule.Idle!.Vpn || rule.Idle.VirtualMachine || rule.Idle.Processes?.Length > 0 || rule.Idle.Modules?.Length > 0
+                || rule.Name == WithoutSigns);
         });
     }
 

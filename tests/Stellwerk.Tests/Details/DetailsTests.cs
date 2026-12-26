@@ -42,7 +42,7 @@ public class DetailsTests
             ServiceDetails.CountsAsUsed(new(["a", "b", "c"], ["x.dll", "y.dll"], Vpn: true)));
         Assert.Equal("While wsl runs, or while a virtual machine runs", ServiceDetails.CountsAsUsed(new(["wsl"], VirtualMachine: true)));
         Assert.Equal("While this PC shares its internet connection", ServiceDetails.CountsAsUsed(new(Sharing: true)));
-        Assert.Equal("", ServiceDetails.CountsAsUsed(new()));
+        Assert.Equal("Only while it works. Nothing else shows whether someone uses it.", ServiceDetails.CountsAsUsed(new()));
     }
 
     [Fact]

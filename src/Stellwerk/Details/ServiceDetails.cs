@@ -63,7 +63,7 @@ public sealed class ServiceDetails(Journal journal, UsageLog usage)
         if (rule.VirtualMachine) signs.Add("while a virtual machine runs");
         if (rule.Sharing) signs.Add("while this PC shares its internet connection");
         var text = string.Join(", or ", signs);
-        return text == "" ? "" : char.ToUpper(text[0]) + text[1..];
+        return text == "" ? "Only while it works. Nothing else shows whether someone uses it." : char.ToUpper(text[0]) + text[1..];
     }
 
     static string AnyOf(string[] names) => names.Length == 1 ? names[0] : $"{string.Join(", ", names[..^1])} or {names[^1]}";
