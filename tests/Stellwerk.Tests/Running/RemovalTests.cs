@@ -1,3 +1,5 @@
+using System.Security.AccessControl;
+using System.Security.Principal;
 using Stellwerk.Core.Changes;
 using Stellwerk.Core.Common;
 using Stellwerk.Core.Running;
@@ -36,6 +38,26 @@ public class RemovalTests : TemporaryFolder
         var history = Removal.Read([one, two, one, DataFolder.Of(In("never used it"))]);
 
         Assert.Equal(2, history.Sets.Count);
+    }
+
+    /// <summary>Windows has accounts of its own whose folder nobody else may open. One of them made the installer ask every time.</summary>
+    [Fact]
+    public void Folders_that_this_account_may_not_open_are_left_out()
+    {
+        var (closed, own) = (In("closed"), In("own"));
+        foreach (var home in new[] { closed, own }) Directory.CreateDirectory(DataFolder.Of(home).Journal);
+        var folder = new DirectoryInfo(closed);
+        var rights = folder.GetAccessControl();
+        var nobody = new FileSystemAccessRule(WindowsIdentity.GetCurrent().User!, FileSystemRights.ReadAndExecute,
+            InheritanceFlags.ContainerInherit, PropagationFlags.None, AccessControlType.Deny);
+        rights.AddAccessRule(nobody);
+        folder.SetAccessControl(rights);
+        try { Assert.Equal([DataFolder.Of(own).Journal], Removal.FoldersIn([closed, own]).Select(f => f.Journal)); }
+        finally
+        {
+            rights.RemoveAccessRule(nobody);
+            folder.SetAccessControl(rights);
+        }
     }
 
     /// <summary>Another user could put a file of many gigabytes there, and the removal would fail for everyone.</summary>

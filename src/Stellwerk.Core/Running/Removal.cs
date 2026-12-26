@@ -27,18 +27,28 @@ public static class Removal
     /// The records of everyone on this PC, as far as this account may read them. Windows may run the installer under another account than
     /// the one that made the changes, and removing the app takes the undo from all of them.
     /// </summary>
-    public static ChangeHistory RecordsOfEveryone() => Read([DataFolder.Default, .. FoldersOfEveryone()]);
+    public static ChangeHistory RecordsOfEveryone() => Read([DataFolder.Default, .. FoldersIn(HomesOfEveryone())]);
 
-    static IEnumerable<DataFolder> FoldersOfEveryone()
+    static List<string> HomesOfEveryone()
     {
         using var profiles = Registry.LocalMachine.OpenSubKey(Profiles);
+        var homes = new List<string>();
         foreach (var user in profiles?.GetSubKeyNames() ?? [])
         {
             using var profile = profiles!.OpenSubKey(user);
-            // Someone else's folder could be a link to another PC, and looking there would sign in as whoever removes this.
-            if (profile?.GetValue("ProfileImagePath") is string home && DataFolder.Of(home) is var data
-                && !LocalPath.HasLinkBelow(home, data.Journal)) yield return data;
+            if (profile?.GetValue("ProfileImagePath") is string home) homes.Add(home);
         }
+        return homes;
+    }
+
+    internal static List<DataFolder> FoldersIn(IEnumerable<string> homes) =>
+        [.. homes.Select(home => (Home: home, Data: DataFolder.Of(home))).Where(f => MayLook(f.Home, f.Data)).Select(f => f.Data)];
+
+    static bool MayLook(string home, DataFolder data)
+    {
+        // Someone else's folder could be a link to another PC, and looking there would sign in as whoever removes this.
+        try { return !LocalPath.HasLinkBelow(home, data.Journal); }
+        catch (UnauthorizedAccessException) { return false; }      // belongs to someone else, whose changes this account cannot know
     }
 
     public static ChangeHistory Read(IEnumerable<DataFolder> folders)
