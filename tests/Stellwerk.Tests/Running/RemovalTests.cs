@@ -40,6 +40,23 @@ public class RemovalTests : TemporaryFolder
         Assert.Equal(2, history.Sets.Count);
     }
 
+    /// <summary>
+    /// Administrator protection shows its own account the folder of the user under a second path, and nothing there says that it is a link.
+    /// </summary>
+    [Fact]
+    public void The_same_records_under_another_path_count_once()
+    {
+        var (own, other) = (DataFolder.Of(In("own")), DataFolder.Of(In("other")));
+        new Journal(own.Journal).Save(Set(ItemStatus.Done));
+        File.WriteAllText(Path.Combine(own.Journal, "damaged.json"), "{");
+        Directory.CreateDirectory(other.Journal);
+        foreach (var record in Directory.GetFiles(own.Journal)) File.Copy(record, Path.Combine(other.Journal, Path.GetFileName(record)));
+
+        var history = Removal.Read([own, other]);
+
+        Assert.Equal((1, 1), (history.Sets.Count, history.Unreadable.Count));
+    }
+
     /// <summary>Windows has accounts of its own whose folder nobody else may open. One of them made the installer ask every time.</summary>
     [Fact]
     public void Folders_that_this_account_may_not_open_are_left_out()

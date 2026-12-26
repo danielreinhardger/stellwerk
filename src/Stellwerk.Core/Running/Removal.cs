@@ -51,6 +51,10 @@ public static class Removal
         catch (UnauthorizedAccessException) { return false; }      // belongs to someone else, whose changes this account cannot know
     }
 
+    /// <summary>
+    /// Each record once, from the first folder that has it. Two paths can lead to the same folder without saying so: with Administrator
+    /// protection, Windows shows its own account the folder of the user.
+    /// </summary>
     public static ChangeHistory Read(IEnumerable<DataFolder> folders)
     {
         var (sets, unreadable) = (new List<ChangeSet>(), new List<string>());
@@ -69,7 +73,7 @@ public static class Removal
             }
             catch (UnauthorizedAccessException) { /* belongs to someone else, whose changes this account cannot know */ }
         }
-        return new(sets, unreadable);
+        return new([.. sets.DistinctBy(set => set.Id)], [.. unreadable.DistinctBy(Path.GetFileName)]);
     }
 
     static long SizeOf(string folder) =>
