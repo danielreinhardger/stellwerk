@@ -52,6 +52,11 @@
     <ProjectReference Include="..\Stellwerk.Core\Stellwerk.Core.csproj" />
     <Using Include="System.IO" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- .NET collects garbage once this much has come together, here 2 MB. Otherwise it waits for as much as the cache of the CPU holds,
+         which is 30 MB on some PCs, although the program itself only has 2 MB of data. -->
+    <RuntimeHostConfigurationOption Include="System.GC.Gen0MaxBudget" Value="2097152" />
+  </ItemGroup>
   <!-- WinUI brings these along for web pages and for work in the background of packaged apps. Stellwerk has neither. -->
   <Target Name="LeaveOutWhatIsNeverUsed" AfterTargets="ComputeResolvedFilesToPublishList">
     <!-- It would build without a warning, and the program would crash before it does anything. -->

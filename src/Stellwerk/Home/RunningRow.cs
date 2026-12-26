@@ -9,8 +9,7 @@ public sealed partial class RunningRow : Entry
 {
     static readonly TimeSpan BetweenLookUps = TimeSpan.FromSeconds(10);
 
-    string _memory = "", _note = "";
-    IReadOnlyList<Fact> _usage = [];
+    string _memory = "", _usage = "", _note = "";
     bool _canStop, _isStopping;
     DateTime _lookedUp;
 
@@ -27,7 +26,7 @@ public sealed partial class RunningRow : Entry
 
     public string Memory { get => _memory; private set => Set(ref _memory, value); }
     /// <summary>What it takes from the PC, for the tooltip.</summary>
-    public IReadOnlyList<Fact> Usage { get => _usage; private set => Set(ref _usage, value); }
+    public string Usage { get => _usage; private set => Set(ref _usage, value); }
     public bool CanStop { get => _canStop; private set => Set(ref _canStop, value); }
 
     /// <summary>What happened when it was stopped, or "".</summary>
@@ -40,7 +39,7 @@ public sealed partial class RunningRow : Entry
         Item = item;
         Detail = Describe(item);
         Memory = Format.Bytes(item.Memory);
-        Usage = [new("Memory", Memory), new("Threads", Format.Number(item.Threads)), new("Handles", Format.Number(item.Handles))];
+        Usage = $"Memory: {Memory}\nThreads: {Format.Number(item.Threads)}\nHandles: {Format.Number(item.Handles)}";
         CanStop = item.State is RunState.Idle or RunState.Unknown;
         RefreshDetails();
     }

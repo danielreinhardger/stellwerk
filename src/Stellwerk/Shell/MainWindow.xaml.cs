@@ -22,7 +22,7 @@ public sealed partial class MainWindow : Window
 
     readonly ShellModel _shell;
     readonly DialogHost _dialogs;
-    readonly Tidying _tidying;
+    readonly Tidying _tidying = new();
     PageView? _shown;
     bool _mayClose;
 
@@ -40,7 +40,6 @@ public sealed partial class MainWindow : Window
         // Another screen can have another scale.
         Root.Loaded += (_, _) => Root.XamlRoot.Changed += (_, _) => LimitSize();
         AddKeys();
-        _tidying = Tidying.Follow(Root);
 
         Menu.MenuItemsSource = Show.List(shell.Navigation.Items);
         shell.Navigation.PropertyChanged += OnNavigated;
@@ -82,16 +81,14 @@ public sealed partial class MainWindow : Window
         _shell.Messages.IsRaised = false;       // the new page says so when it has a bar of its own
         Open(item.Page);
         if (movesFocus) (Menu.ContainerFromMenuItem(item) as Control)?.Focus(FocusState.Programmatic);
+        _ = _tidying.TidyAsync();       // the page before
         await item.VisitAsync();
+        _ = _tidying.TidyAsync();       // what loading this one took for a moment
     }
 
     void Open(PageView page)
     {
-        if (_shown is { } last)
-        {
-            last.Position = ((IScrollable)Host.Content).Scroller.VerticalOffset;
-            _tidying.PageLeft();
-        }
+        if (_shown is { } last) last.Position = ((IScrollable)Host.Content).Scroller.VerticalOffset;
         _shown = page;
         var view = page.MakeView();
         view.Loaded += (_, _) =>

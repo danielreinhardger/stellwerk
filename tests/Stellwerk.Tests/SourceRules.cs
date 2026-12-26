@@ -142,6 +142,28 @@ public partial class SourceRules
     [GeneratedRegex(@"\{x:Bind \w+:\w+\.(IsThere|Thing|NoThing|Image|List|HasDetails|BelowTitle)\([^)]*\)[^{}]*(\{x:Null\})?\}")]
     private static partial Regex CallWithNull();
 
+    /// <summary>Those of WinUI take 0.45 MB each, and lists are long. RowCheckBox looks the same.</summary>
+    [Fact]
+    public void Pages_have_the_lean_check_box() =>
+        AssertNone(from line in SourceTree.Lines("src/Stellwerk", ".xaml") where line.Text.Contains("<CheckBox") select line.ToString());
+
+    /// <summary>
+    /// Each of these makes the program 1 to 2 MB larger as soon as one line uses it, and nothing says so. What there is instead:
+    /// a GeneratedRegex, WebFile, and the text itself.
+    /// </summary>
+    [Fact]
+    public void Large_libraries_stay_out()
+    {
+        var broken =
+            from line in SourceTree.Lines("src", ".cs")
+            where !line.Text.TrimStart().StartsWith("//") && LargeLibrary().IsMatch(line.Text)
+            select line.ToString();
+        AssertNone(broken);
+    }
+
+    [GeneratedRegex(@"\bSystem\.Xml\b|\bSystem\.Net\.Http\b|\bHttpClient\b|\bnew Regex\(|\bRegex\.(IsMatch|Match|Matches|Replace|Split)\(")]
+    private static partial Regex LargeLibrary();
+
     /// <summary>Assert.Empty shortens long texts, and here the file and the line are what matters.</summary>
     static void AssertNone(IEnumerable<string> problems)
     {

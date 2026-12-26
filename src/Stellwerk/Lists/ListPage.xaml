@@ -18,15 +18,15 @@
               Pressed="OnRowPressed">
         <c:Card.Leading>
           <Grid>
-            <CheckBox IsChecked="{x:Bind IsSelected, Mode=OneWay}"
-                      IsEnabled="{x:Bind IsFree, Mode=OneWay}"
-                      Visibility="{x:Bind l:ListPage.OffersChoice(CanSelect, Phase), Mode=OneWay}"
-                      MinWidth="0"
-                      Margin="0,0,14,0"
-                      Tag="{x:Bind}"
-                      Click="OnChoice"
-                      AutomationProperties.Name="{x:Bind Title}"
-                      AutomationProperties.HelpText="{x:Bind Detail, Mode=OneWay}"/>
+            <c:RowCheckBox IsChecked="{x:Bind IsSelected, Mode=OneWay}"
+                           IsEnabled="{x:Bind IsFree, Mode=OneWay}"
+                           Visibility="{x:Bind l:ListPage.OffersChoice(CanSelect, Phase), Mode=OneWay}"
+                           MinWidth="0"
+                           Margin="0,0,14,0"
+                           Tag="{x:Bind}"
+                           Click="OnChoice"
+                           AutomationProperties.Name="{x:Bind Title}"
+                           AutomationProperties.HelpText="{x:Bind Detail, Mode=OneWay}"/>
             <!-- Takes the place of the check box while Stellwerk works on the row. Most rows never get to that. -->
             <Grid x:Name="Progress" x:Load="{x:Bind l:ListPage.HasPhase(Phase), Mode=OneWay}" Width="20" Margin="0,0,14,0">
               <FontIcon Glyph="{x:Bind l:ListPage.Symbol(Phase), Mode=OneWay}"
@@ -49,19 +49,26 @@
       </c:Card>
     </DataTemplate>
 
+    <!-- VerticalCacheLength: how much is ready above and below, in heights of the window. It is 2 otherwise, and each row takes memory. -->
     <l:GroupTemplates x:Key="GroupCell">
       <l:GroupTemplates.Open>
         <DataTemplate x:DataType="l:GroupView">
           <StackPanel>
             <TextBlock Text="{x:Bind Header}" Style="{StaticResource Section}"/>
-            <ItemsRepeater ItemsSource="{x:Bind c:Show.List(Rows)}" ItemTemplate="{StaticResource RowCell}" Layout="{StaticResource Rows}"/>
+            <ItemsRepeater ItemsSource="{x:Bind c:Show.List(Rows)}"
+                           ItemTemplate="{StaticResource RowCell}"
+                           Layout="{StaticResource Rows}"
+                           VerticalCacheLength="1"/>
           </StackPanel>
         </DataTemplate>
       </l:GroupTemplates.Open>
       <l:GroupTemplates.Folded>
         <DataTemplate x:DataType="l:GroupView">
           <Expander Header="{x:Bind Header}" IsExpanded="{x:Bind IsOpen, Mode=TwoWay}" Style="{StaticResource Group}" Margin="0,16,0,0">
-            <ItemsRepeater ItemsSource="{x:Bind c:Show.List(Rows)}" ItemTemplate="{StaticResource RowCell}" Layout="{StaticResource Rows}"/>
+            <ItemsRepeater ItemsSource="{x:Bind c:Show.List(Rows)}"
+                           ItemTemplate="{StaticResource RowCell}"
+                           Layout="{StaticResource Rows}"
+                           VerticalCacheLength="1"/>
           </Expander>
         </DataTemplate>
       </l:GroupTemplates.Folded>

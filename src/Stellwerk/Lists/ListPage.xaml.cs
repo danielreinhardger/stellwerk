@@ -45,7 +45,7 @@ public sealed partial class ListPage : UserControl, ISearchable, IScrollable
     {
         var row = sender.Entry<Row>();
         _model.Toggle(row);
-        ((CheckBox)sender).IsChecked = row.IsSelected;
+        ((RowCheckBox)sender).IsChecked = row.IsSelected;
     }
 
     void OnOrder(object sender, SelectionChangedEventArgs e) => _model.Order = _model.Orders[OrderBox.SelectedIndex];

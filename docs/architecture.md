@@ -16,6 +16,8 @@ Three facts shape the rest:
 - **Undo is the promise.** The previous state must be on disk before the first change, and an undo record from last year must still work.
 - **The window has no administrator rights.** Administrator protection may run elevated programs under another account, so elevated code must be told whose settings it changes and must not trust what it is told.
 - **Looking is slow and runs all the time.** It may never hold up the window, and it may not cost more than it saves.
+- **The window belongs to WinUI.** What it needs is memory and time of Windows and not of .NET. So that is where to save, see
+  [What it needs](#what-it-needs).
 
 ## Rules
 
@@ -119,6 +121,8 @@ It is WinUI 3, and looks and behaves the way WinUI does. `Theme.xaml` only has w
   (how far down). Whether a page is on screen is told by the `Navigation`, because a view tells late that it is gone.
 - **`Tidying`** gives memory back after that. The controls are memory of Windows, which .NET does not see, so it would not hurry. It takes two
   rounds: the first lets go of the controls, the second finds what they had held.
+- **Nothing that moves in anything that repeats.** Pictures that can move (`AnimatedIcon`, `ProgressRing`) take 0.3 to 0.45 MB each, also
+  while they stand still. The check box of WinUI has one, which is why lists have `RowCheckBox`, and rings are only made with `x:Load`.
 - **`WindowThread`** carries everything that goes on after waiting. Windows would end the program without a word when that fails.
 - **`Observable`** tells the window about changes on the window's own thread. Models may change from any thread, lists may not.
 
@@ -134,13 +138,43 @@ What the compiler does not tell, and what cost time once:
 - When the page changes, `Loaded` of the new one comes before `Unloaded` of the old one.
 - Freed memory of Windows stays with the program until `HeapSetInformation` asks for it. That was 7 MB after a look at every page.
 - Types that a page uses may not have public `init` properties, so records declare theirs.
+- WinUI only gives its look to its own controls. One that is made from them, such as `RowCheckBox`, has to name its style, or it gets the
+  template of Windows 10 with other parts in it.
+- An exception while the page is laid out ends the program with 0xC000027B, and nothing can catch it. No test sees that, because none opens
+  a window. So let the native program go through all pages once before a release: `--screenshots` does that.
 - A `ProgressBar` slides to each new value. On Home, that took more CPU than looking at the whole PC.
 - A `StackPanel` with a `MaxWidth` ends up too far to the right in a wide window. `PageColumn` places the column of a page instead.
 - `dotnet publish` forgets the pages without `EnableMsixTooling`. The program then ends with 0xC000027B, which only says that something failed.
 
+## What it needs
+
+Measured in the native program on one PC, in private memory. The normal .NET behaves differently, so do not measure with it.
+
+| | MB |
+|---|---|
+| An empty window of WinUI, with the driver of the graphics card | 26 |
+| Drawing into the title bar, and the `TitleBar` | 5 |
+| Menu | 4 |
+| Home, with everything it shows | 13 |
+| **After the start** | **48** |
+
+The first two thirds are the price of WinUI, and so are 0.2 of the 0.35 seconds until the window is there: that is how long the driver takes.
+What is left is up to Stellwerk, and these decisions keep it small:
+
+- **.NET gets 2 MB before it cleans up** (`Gen0MaxBudget` in `Stellwerk.csproj`). By itself it waits for as much as the cache of the CPU holds,
+  which made 10 MB of garbage out of 2 MB of data.
+- **The first look begins with the program** and not with the page (`PcWatch.Begin`). Every answer is the difference between two looks, so
+  the wait between them passes while the window is being made. The first answer is there after 0.8 seconds instead of 1.8.
+- **Windows is asked by number and not by name.** `CounterSet` reads the performance counters without the names of all others, which PDH keeps in
+  memory (3.6 MB). `LoadedModules` asks which file is at an address, instead of going through the list of a program for each of its DLLs
+  (0.03 seconds instead of 0.8, at each start and before each stop).
+- **Nobody watches, so nothing is drawn.** Home looks every 3 seconds, every 9 while another window is in front, and not at all while it is
+  minimised.
+
 ## How Home looks at the PC
 
 ```
+PcWatch                               when to look, and the first look
 ProcessTable, ServiceTable            one cheap call each, no rights needed
 ActivityMonitor                       difference between two looks: busy, wake-ups
 ServiceUsers                          who uses a service (costly, every 30 seconds)
@@ -200,10 +234,12 @@ For a newer Windows App SDK, change both versions in `Stellwerk.csproj` and the 
 
 `dotnet build installer -c Release` builds the same file here. WiX stays at 5.0.2, because newer versions ask for a maintenance fee agreement.
 
-Three decisions keep the file small. It was 57 MB once, and a tool against bloat should not be bloat:
+Four decisions keep the file small. It was 57 MB once, and a tool against bloat should not be bloat:
 
-- **It is one native program.** Of .NET, it only contains what it uses, about 10 of its 15 MB. Version 0.2 needed the .NET Desktop Runtime on
+- **It is one native program.** Of .NET, it only contains what it uses, about 7 of its 11 MB. Version 0.2 needed the .NET Desktop Runtime on
   the PC instead and was 0.6 MB. A native program also cannot be made to load a profiler or another .NET.
+- **What Windows has is not brought along.** One line that uses `HttpClient`, `System.Xml` or a `Regex` made while it runs adds 1 to 2 MB each.
+  Instead there are `WebFile` (WinHTTP), the text itself, and `GeneratedRegex`. A test looks for them.
 - **The Windows App Runtime is not in it.** It is shared with other apps, and Windows keeps it up to date. Taking it along would add about
   50 MB. `Shell/AppRuntime.cs` offers to get it, and nothing that runs without a window needs it.
 - **`Pc/PackageInterfaces.cs` talks to the Store part of Windows directly.** The usual way is a target framework such as

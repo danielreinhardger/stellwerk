@@ -22,12 +22,10 @@ public class RunningRowTests
     {
         var item = Sample.Service("Scanner");
         var row = Row(item);
-        Assert.Equal(
-            [new Fact("Memory", "20 MB"), new Fact("Threads", "700"), new Fact("Handles", Format.Number(1500))], row.Usage);
+        Assert.Equal($"Memory: 20 MB\nThreads: 700\nHandles: {Format.Number(1500)}", row.Usage);
 
         row.Update(item with { Processes = [item.Processes[0], item.Processes[0] with { Pid = 3 }] });
-        Assert.Equal(
-            [new Fact("Memory", "40 MB"), new Fact("Threads", Format.Number(1400)), new Fact("Handles", Format.Number(3000))], row.Usage);
+        Assert.Equal($"Memory: 40 MB\nThreads: {Format.Number(1400)}\nHandles: {Format.Number(3000)}", row.Usage);
     }
 
     [Fact]

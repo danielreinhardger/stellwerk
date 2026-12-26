@@ -12,7 +12,7 @@ limits listed [below](#what-undo-can-and-cannot-do).
 ## Install
 
 Download **[Stellwerk.msi](https://github.com/danielreinhardger/stellwerk/releases/latest/download/Stellwerk.msi)** and open it. You need
-Windows 11, version 22H2 or newer, on a PC with an Intel or AMD processor. The file is about 5 MB and .NET is not needed. The window is drawn by
+Windows 11, version 22H2 or newer, on a PC with an Intel or AMD processor. The file is about 4 MB and .NET is not needed. The window is drawn by
 the Windows App Runtime from Microsoft, which apps share. If it is missing, Stellwerk offers to get it. A newer version replaces
 the old one.
 

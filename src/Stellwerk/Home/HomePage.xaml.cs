@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Stellwerk.Common;
@@ -8,9 +10,12 @@ namespace Stellwerk.Home;
 public sealed partial class HomePage : UserControl, IScrollable
 {
     static readonly TimeSpan BetweenLooks = TimeSpan.FromSeconds(3);
+    /// <summary>While another window is in front, only every third look takes place.</summary>
+    const int LooksBehind = 3;
 
     readonly HomeModel _model;
     readonly DispatcherTimer _timer = new() { Interval = BetweenLooks };
+    int _skipped;
 
     public HomePage(HomeModel model)
     {
@@ -27,11 +32,17 @@ public sealed partial class HomePage : UserControl, IScrollable
 
     ScrollViewer IScrollable.Scroller => Scroller;
 
-    /// <summary>Not while the window is minimised.</summary>
+    /// <summary>Not while the window is minimised, and less often while someone works in another one.</summary>
     async void OnTick(object? sender, object e)
     {
-        if (XamlRoot is { IsHostVisible: true }) await _model.RefreshAsync();
+        if (XamlRoot is not { IsHostVisible: true } || !IsInFront && ++_skipped < LooksBehind) return;
+        _skipped = 0;
+        await _model.RefreshAsync();
     }
+
+    bool IsInFront => GetForegroundWindow() == Win32Interop.GetWindowFromWindowId(XamlRoot.ContentIslandEnvironment.AppWindowId);
+
+    [LibraryImport("user32.dll")] private static partial nint GetForegroundWindow();
 
     /// <summary>Four in a row or two by two, but never three and one.</summary>
     void OnTilesResized(object sender, SizeChangedEventArgs e) =>

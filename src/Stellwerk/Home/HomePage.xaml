@@ -54,21 +54,8 @@
               Title="{x:Bind Title}"
               Detail="{x:Bind Detail, Mode=OneWay}"
               Note="{x:Bind Note, Mode=OneWay}"
-              Details="{x:Bind Details}">
-        <c:Card.Tip>
-          <ToolTip>
-            <ItemsControl ItemsSource="{x:Bind c:Show.List(Usage), Mode=OneWay, FallbackValue={x:Null}}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="c:Fact">
-                  <Grid ColumnDefinitions="*,Auto" MinWidth="130" ColumnSpacing="24">
-                    <TextBlock Text="{x:Bind Label}" Style="{StaticResource Caption}"/>
-                    <TextBlock Grid.Column="1" Text="{x:Bind Text}" Style="{StaticResource CaptionTextBlockStyle}"/>
-                  </Grid>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ToolTip>
-        </c:Card.Tip>
+              Details="{x:Bind Details}"
+              Tip="{x:Bind Usage, Mode=OneWay}">
         <StackPanel Orientation="Horizontal" Spacing="16">
           <TextBlock Text="{x:Bind Memory, Mode=OneWay}"
                      Style="{StaticResource Caption}"
@@ -82,7 +69,13 @@
                     Click="OnStop"
                     Visibility="{x:Bind c:Show.Unless(IsStopping), Mode=OneWay}"
                     AutomationProperties.Name="{x:Bind h:HomePage.NameOfStop(Title)}"/>
-            <ProgressRing IsActive="{x:Bind IsStopping, Mode=OneWay}" Width="20" Height="20" MinWidth="20" MinHeight="20"/>
+            <!-- Only made when it is needed. A ring that stands still takes as much memory as one that turns. -->
+            <ProgressRing x:Name="Stopping"
+                          x:Load="{x:Bind IsStopping, Mode=OneWay}"
+                          Width="20"
+                          Height="20"
+                          MinWidth="20"
+                          MinHeight="20"/>
           </Grid>
         </StackPanel>
       </c:Card>
@@ -130,11 +123,12 @@
           <FontIcon Glyph="{x:Bind _model.Running.Glyph, Mode=OneWay}"
                     FontSize="22"
                     Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
-          <ProgressRing Width="24"
+          <ProgressRing x:Name="Looking"
+                        x:Load="{x:Bind h:HomePage.IsLooking(_model.Running.Glyph), Mode=OneWay}"
+                        Width="24"
                         Height="24"
                         MinWidth="24"
-                        MinHeight="24"
-                        IsActive="{x:Bind h:HomePage.IsLooking(_model.Running.Glyph), Mode=OneWay}"/>
+                        MinHeight="24"/>
         </Grid>
         <StackPanel Grid.Column="1" VerticalAlignment="Center">
           <TextBlock Text="{x:Bind _model.Running.Headline, Mode=OneWay}"
@@ -213,7 +207,7 @@
                   Style="{StaticResource Group}">
           <ItemsRepeater ItemsSource="{x:Bind _model.AfterStart.Choices}">
             <DataTemplate x:DataType="h:StartChoice">
-              <CheckBox Content="{x:Bind Name}" IsChecked="{x:Bind IsChosen, Mode=TwoWay}"/>
+              <c:RowCheckBox Content="{x:Bind Name}" IsChecked="{x:Bind IsChosen, Mode=TwoWay}"/>
             </DataTemplate>
           </ItemsRepeater>
         </Expander>

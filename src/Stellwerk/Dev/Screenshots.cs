@@ -63,7 +63,9 @@ sealed class Screenshots(MainWindow window, ShellModel shell, string folder)
 
     async Task TakeToolTipAsync()
     {
-        if (Below(window.Content).OfType<Card>().Select(card => card.Tip).OfType<ToolTip>().FirstOrDefault() is not { } tip) return;
+        if (Below(window.Content).OfType<Card>().FirstOrDefault(card => card.Tip is not null) is not { } card) return;
+        var tip = new ToolTip { Content = card.Tip };
+        ToolTipService.SetToolTip(card, tip);
         tip.IsOpen = true;
         await Task.Delay(ShortPause);
         if (WindowPicture.OpenPopup() is { } popup) await SaveAsync("x-tooltip", WindowPicture.Take(popup));
