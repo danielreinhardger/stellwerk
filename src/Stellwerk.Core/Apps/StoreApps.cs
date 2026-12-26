@@ -12,11 +12,23 @@ public sealed record StorePackage(string Name, string Family)
     /// </summary>
     public static StorePackage? OfFile(string path)
     {
-        var folders = path.Split('\\');
-        var root = Array.FindIndex(folders, f => f.Equals("WindowsApps", StringComparison.OrdinalIgnoreCase));
-        if (root < 0 || root + 1 >= folders.Length) return null;
-        return folders[root + 1].Split('_') is [var name, _, .., var publisher] ? new(name, $"{name}_{publisher}") : null;
+        if (AppsFolder(path) is not { Length: > 0 } root) return null;
+        var folder = path[root.Length..].Split('\\')[0];
+        return folder.Split('_') is [var name, _, .., var publisher] ? new(name, $"{name}_{publisher}") : null;
     }
+
+    static readonly string OnThisDrive = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles) + Folder;
+    const string Folder = @"\WindowsApps\";
+
+    /// <summary>
+    /// The start of the path, if it is a folder in which only Windows installs apps. Other programs can call a folder the same. On another
+    /// drive, it sits right at the top.
+    /// </summary>
+    static string? AppsFolder(string path) =>
+        path.StartsWith(OnThisDrive, StringComparison.OrdinalIgnoreCase) ? OnThisDrive
+        : path.Length > 2 && path[1] == ':' && path[0] != OnThisDrive[0]
+            && path.AsSpan(2).StartsWith(Folder, StringComparison.OrdinalIgnoreCase) ? path[..(2 + Folder.Length)]
+        : null;
 
     public static string NameOf(string family) => family[..family.LastIndexOf('_')];
 }

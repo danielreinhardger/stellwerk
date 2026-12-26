@@ -17,41 +17,73 @@ public sealed class ServiceUsers(IEnumerable<IdleRule> rules)
 
     readonly LoadedModules _modules = new(rules.SelectMany(r => r.Modules ?? []));
 
-    /// <summary>Who uses one service right now, or null.</summary>
-    public static User? Of(WatchedService service) => new ServiceUsers([service.Rule]).Find([service], ProcessTable.Read())[service.Name];
-
     /// <summary>Per service the program that uses it, or null.</summary>
     public Dictionary<string, User?> Find(IEnumerable<WatchedService> services, ProcessTable table)
     {
         _modules.Forget(table);
-        var loaded = new Dictionary<int, IReadOnlySet<string>>();      // so that no program is asked twice in one pass
-        return services.ToDictionary(s => s.Name, UserOf, StringComparer.OrdinalIgnoreCase);
+        var pass = new Pass(table, ModulesOf, ProcessDetails.PathOf);
+        return services.ToDictionary(s => s.Name, Describe, StringComparer.OrdinalIgnoreCase);
 
-        User? UserOf(WatchedService service)
-        {
-            var (programs, modules) = (service.Rule.Processes ?? [], service.Rule.Modules ?? []);
-            if (service.Rule.Vpn && IsVpnConnected()) return new("a connected VPN", null);
-            if (service.Rule.VirtualMachine && IsVirtualMachineRunning(table)) return new("a running virtual machine", null);
-            var user = FirstUser(service, p => programs.Contains(p.Program, StringComparer.OrdinalIgnoreCase));
-            if (user is null && modules.Length > 0) user = FirstUser(service, p => modules.Any(ModulesOf(p).Contains));
-            return user is null ? null : User.Of(user, ProcessDetails.PathOf(user.Pid));
-        }
-
-        // Helpers that the service started itself do not count as someone using it.
-        ProcessEntry? FirstUser(WatchedService service, Func<ProcessEntry, bool> uses) =>
-            table.All.FirstOrDefault(p => uses(p) && !table.IsPartOf(p, service.Pid));
-
-        IReadOnlySet<string> ModulesOf(ProcessEntry process)
-        {
-            if (loaded.TryGetValue(process.Pid, out var known)) return known;
-            return loaded[process.Pid] = WithoutModules.Contains(process.Pid) ? new HashSet<string>() : _modules.Of(process);
-        }
+        User? Describe(WatchedService service) =>
+            pass.Special(service.Rule) is { } special ? new(special, null)
+            : pass.UserOf(service) is { } user ? User.Of(user, ProcessDetails.PathOf(user.Pid))
+            : null;
     }
 
-    /// <summary>Each machine has a worker. The service starts it itself, so it would not count as a user otherwise.</summary>
-    static bool IsVirtualMachineRunning(ProcessTable table) =>
-        table.All.Any(p => p.Program.Equals("vmwp", StringComparison.OrdinalIgnoreCase));
+    /// <summary>
+    /// The name of whoever uses one service right now, or null. This is the question right before stopping it, so a program that hides what
+    /// it uses counts as well. It is asked with the rights of Windows, so it opens no file, which another program may have put there.
+    /// </summary>
+    public static string? NameOf(WatchedService service)
+    {
+        var pass = new Pass(ProcessTable.Read(), new ServiceUsers([service.Rule]).ModulesOf, ProcessDetails.PathOf);
+        return pass.Special(service.Rule) ?? (pass.UserOf(service) ?? pass.HiddenFrom(service))?.Program;
+    }
 
-    static bool IsVpnConnected() => NetworkInterface.GetAllNetworkInterfaces()
-        .Any(n => n.NetworkInterfaceType == NetworkInterfaceType.Ppp && n.OperationalStatus == OperationalStatus.Up);
+    IReadOnlySet<string>? ModulesOf(ProcessEntry process) =>
+        WithoutModules.Contains(process.Pid) ? new HashSet<string>() : _modules.Of(process);
+
+    /// <summary>One look at all programs.</summary>
+    /// <param name="modulesOf">Null for a program that does not let itself be looked at.</param>
+    internal sealed class Pass(ProcessTable table, Func<ProcessEntry, IReadOnlySet<string>?> modulesOf, Func<int, string?> pathOf)
+    {
+        const int ServiceSession = 0;       // where services run and nobody signs in
+        static readonly string Windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows) + Path.DirectorySeparatorChar;
+
+        /// <summary>So that no program is asked twice.</summary>
+        readonly Dictionary<int, IReadOnlySet<string>?> _modules = [];
+
+        /// <summary>A user that is no program, or null.</summary>
+        public string? Special(IdleRule rule) =>
+            rule.Vpn && IsVpnConnected() ? "a connected VPN"
+            : rule.VirtualMachine && IsVirtualMachineRunning() ? "a running virtual machine"
+            : null;
+
+        public ProcessEntry? UserOf(WatchedService service)
+        {
+            var (programs, modules) = (service.Rule.Processes ?? [], service.Rule.Modules ?? []);
+            return Others(service).FirstOrDefault(p => programs.Contains(p.Program, StringComparer.OrdinalIgnoreCase))
+                ?? (modules.Length == 0 ? null : Others(service).FirstOrDefault(p => Of(p) is { } its && modules.Any(its.Contains)));
+        }
+
+        /// <summary>
+        /// A program that may use the service and does not let anyone look, as games do that are protected against cheating. Parts of
+        /// Windows do it as well, but none of them is a user.
+        /// </summary>
+        public ProcessEntry? HiddenFrom(WatchedService service) => service.Rule.Modules is null ? null : Others(service)
+            .Where(p => p.Session != ServiceSession && Of(p) is null)
+            .FirstOrDefault(p => pathOf(p.Pid) is { } path && !path.StartsWith(Windows, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>Helpers that the service started itself do not count as someone using it.</summary>
+        IEnumerable<ProcessEntry> Others(WatchedService service) => table.All.Where(p => !table.IsPartOf(p, service.Pid));
+
+        IReadOnlySet<string>? Of(ProcessEntry process) =>
+            _modules.TryGetValue(process.Pid, out var known) ? known : _modules[process.Pid] = modulesOf(process);
+
+        /// <summary>Each machine has a worker. The service starts it itself, so it would not count as a user otherwise.</summary>
+        bool IsVirtualMachineRunning() => table.All.Any(p => p.Program.Equals("vmwp", StringComparison.OrdinalIgnoreCase));
+
+        static bool IsVpnConnected() => NetworkInterface.GetAllNetworkInterfaces()
+            .Any(n => n.NetworkInterfaceType == NetworkInterfaceType.Ppp && n.OperationalStatus == OperationalStatus.Up);
+    }
 }

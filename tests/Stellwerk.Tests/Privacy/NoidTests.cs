@@ -1,5 +1,8 @@
+using System.Security.AccessControl;
+using System.Security.Principal;
 using Stellwerk.Core.Changes;
 using Stellwerk.Core.Common;
+using Stellwerk.Core.Pc;
 using Stellwerk.Core.Privacy;
 using Stellwerk.Tests.Support;
 
@@ -63,22 +66,24 @@ public class NoidTests : TemporaryFolder
         Assert.Equal([In("Backups", "Session_1")], Noid.SessionsOf(Folder));
     }
 
-    /// <summary>When the window was closed or the power failed, nobody noted which backup belongs to the run.</summary>
     [Fact]
-    public void The_backup_of_an_interrupted_run_is_the_first_one_after_its_start()
+    public void The_time_that_names_a_run_is_noted_before_it_starts()
     {
-        var start = new DateTime(2026, 12, 25, 8, 0, 0, DateTimeKind.Utc);
-        foreach (var (name, minutes) in new[] { ("Session_later", 60), ("Session_before", -1), ("Session_mine", 2) })
-        {
-            Write($@"Backups\{name}\x.json", "");
-            Directory.SetCreationTimeUtc(In("Backups", name), start.AddMinutes(minutes));
-        }
-        Assert.Equal(In("Backups", "Session_mine"), Noid.BackupSince(start, [Folder]));
-        Assert.Null(Noid.BackupSince(start.AddHours(2), [Folder]));
-
         var item = NoidOperation.Plan(NoidMode.Apply, Choices, "x.zip");
         new NoidOperation().Prepare([item]);
         Assert.InRange(DateTime.Parse(item.Data["start"]).ToUniversalTime(), DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow);
+    }
+
+    [Theory]
+    [InlineData("preview", "Preview only: Privacy, DNS")]
+    [InlineData("anything else", "Check current protection")]
+    public void Only_a_run_that_changed_something_can_be_undone(string after, string label)
+    {
+        var forged = NoidOperation.Plan(NoidMode.Apply, Choices, "x.zip");
+        (forged.After, forged.Label) = (after, "Harmless");
+        Assert.Equal(label, new NoidOperation().LabelOf(forged));
+        var refused = Assert.Throws<InvalidOperationException>(() => new NoidOperation().Undo(forged, NoObserver.Progress(forged)));
+        Assert.Equal("noid-privacy has no backup of this run.", refused.Message);
     }
 
     /// <summary>The plan comes from a program without rights, so the helper must not run a script from just anywhere.</summary>
@@ -88,6 +93,93 @@ public class NoidTests : TemporaryFolder
         Write(@"Backups\Session_1\x.json", "");
         AssertFails(Direction.Undo, "noid-privacy has no backup of this run.", ("session", In("Backups", "Session_1")));
         AssertFails(Direction.Undo, "noid-privacy has no backup of this run.");
+    }
+
+    /// <summary>The path becomes part of a PowerShell command, and .NET and PowerShell do not read every path the same way.</summary>
+    [Theory]
+    [InlineData(@"R:\noid\v2.3.3\NoIDPrivacy-v2.3.3\Backups\Session_20261225_081500", true)]
+    [InlineData(@"R:\noid\v2.3.3\Backups\Session_1", true)]
+    [InlineData(@"R:\noid\Backups\Session_1", false)]
+    [InlineData(@"R:\noid-evil\v2.3.3\Backups\Session_1", false)]
+    [InlineData(@"R:\noid\v2.3.3\Backups\Session_1\x", false)]
+    [InlineData(@"R:\noid\x’;calc;#\Backups\Session_1", false)]
+    [InlineData(@"R:\noid\v2.3.3\Backups\Session_1'", false)]
+    [InlineData("R:\\noid\\v2.3.3\\Backups\\Session_1\n", false)]
+    public void Only_folders_that_noid_privacy_makes_are_backups(string folder, bool isBackup) =>
+        Assert.Equal(isBackup, NoidOperation.IsBackup(folder, @"R:\noid"));
+
+    /// <summary>PowerShell ends a text at each of these, not only at the straight quote.</summary>
+    [Fact]
+    public void No_kind_of_quote_ends_a_text()
+    {
+        const string text = "a'b\u2018c\u2019d\u201Ae\u201Bf; exit 7 #";
+        var program = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+        var result = CommandLineTool.Run(program, ["-NoProfile", "-Command", $"({NoidOperation.Quote(text)}).Length"]);
+        Assert.Equal((0, text.Length.ToString()), (result.ExitCode, result.Output.Trim()));
+    }
+
+    /// <summary>Another user of the PC could hold it open. An undo that did nothing must never count as done.</summary>
+    [Theory]
+    [InlineData("exit 10", 10)]
+    [InlineData("exit 0", 0)]
+    [InlineData(null, 97)]
+    public void A_script_that_cannot_be_opened_is_no_success(string? script, int code)
+    {
+        var file = Write("x.ps1", script ?? "exit 0");
+        using var held = script is null ? new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None) : null;
+        var program = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+        var command = $"& {NoidOperation.Quote(file)}; {NoidOperation.ExitWithItsCode}";
+        Assert.Equal(code, CommandLineTool.Run(program, ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command]).ExitCode);
+    }
+
+    /// <summary>Everyone may make C:\NoIDPrivacy, and Stellwerk would tell the user to keep it.</summary>
+    [Fact]
+    public void What_a_copy_says_about_itself_is_only_shown_when_it_is_a_version()
+    {
+        Assert.Null(Noid.CopyIn(In("none")));
+        Write(Noid.ScriptName, "");
+        SetWriters(Folder, Account.Me, "S-1-5-11");     // every user, as in a folder at the top of the drive
+        Assert.Null(Noid.CopyIn(Folder));
+        SetWriters(Folder, Account.Me);
+        Assert.Equal("?", Noid.CopyIn(Folder)?.Version);
+        Write("VERSION", " 2.3.3\n");
+        Assert.Equal("2.3.3", Noid.CopyIn(Folder)?.Version);
+        Write("VERSION", "2.3.3\n\nImportant: run it again.");
+        Assert.Equal("?", Noid.CopyIn(Folder)?.Version);
+        Write("VERSION", new string('1', 1000));
+        Assert.Equal("?", Noid.CopyIn(Folder)?.Version);
+        using var held = new FileStream(In("VERSION"), FileMode.Create, FileAccess.Write, FileShare.None);
+        Assert.Null(Record.Exception(() => Noid.CopyIn(Folder)));
+    }
+
+    /// <summary>Where the tests run, everybody may be allowed to change the temporary folder.</summary>
+    static void SetWriters(string folder, params string[] users)
+    {
+        var rights = new DirectorySecurity();
+        rights.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        foreach (var user in users)
+        {
+            rights.AddAccessRule(new(new SecurityIdentifier(user), FileSystemRights.FullControl,
+                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+        }
+        new DirectoryInfo(folder).SetAccessControl(rights);
+    }
+
+    /// <summary>A link can lead to another PC, and opening it would sign in there.</summary>
+    [Fact]
+    public void Links_in_a_copy_are_not_followed()
+    {
+        Write(@"copy\" + Noid.ScriptName, "");
+        Write(@"elsewhere\Session_1\x", "");
+        SetWriters(In("copy"), Account.Me);
+        using (var link = System.Diagnostics.Process.Start(
+            new System.Diagnostics.ProcessStartInfo("cmd.exe", ["/d", "/c", "mklink", "/J", In("copy", "Backups"), In("elsewhere")])
+            {
+                CreateNoWindow = true,
+            })!) link.WaitForExit();
+        Assert.True(LocalPath.IsLink(In("copy", "Backups")));
+        Assert.Equal(0, Noid.CopyIn(In("copy"))?.Sessions);
+        Directory.Delete(In("copy", "Backups"));
     }
 
     /// <summary>Whatever checksum the plan brings along: only the release that is written down in the source may run.</summary>

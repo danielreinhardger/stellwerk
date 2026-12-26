@@ -35,12 +35,49 @@ public class ServiceOperationTests
     [InlineData("disk", "This is a driver.")]
     [InlineData("Spooler", "only disables services that are on its list")]
     [InlineData("WlanSvc", "Windows needs this service")]
-    public void Refuses_to_disable_what_nobody_was_offered(string service, string reason)
+    public void Refuses_to_disable_what_nobody_was_offered(string service, string reason) =>
+        AssertRefused(service, StartType.Disabled, reason);
+
+    /// <summary>One approval that looks harmless could turn on services such as remote access to the registry.</summary>
+    [Theory]
+    [InlineData("Spooler", StartType.Manual, "not on Stellwerk's list")]
+    [InlineData("Spooler", StartType.Automatic, "not on Stellwerk's list")]
+    [InlineData("seclogon", StartType.Automatic, "not on Stellwerk's list")]
+    [InlineData("nsi", StartType.Manual, "Windows needs")]                      // Windows would stop Dhcp and others with it
+    [InlineData("webthreatdefusersvc\\", StartType.Manual, "does not exist")]    // the registry would ignore the backslash
+    [InlineData("webthreatdefusersvc\0", StartType.Manual, "does not exist")]     // and Windows everything after this character
+    [InlineData("WpnUserService_1a2b3c", StartType.Manual, "Windows needs this service")]
+    [InlineData("no/such", StartType.Manual, "does not exist")]
+    public void Refuses_to_change_what_nobody_was_offered(string service, string startType, string reason) =>
+        AssertRefused(service, startType, reason);
+
+    void AssertRefused(string service, string startType, string reason)
     {
-        var forged = new ChangeItem { Op = ServiceOperation.Id, Target = service, Before = StartType.Disabled, After = StartType.Manual };
-        new StepRunner([_operation]).Run(forged, Direction.Undo, NoObserver.Instance);
-        Assert.NotEqual(ItemStatus.Undone, forged.Status);
-        Assert.Contains(reason, forged.Message);
+        var forged = new ChangeItem { Op = ServiceOperation.Id, Target = service, Before = startType, After = startType };
+        foreach (var way in new Action<ChangeItem, StepProgress>[] { _operation.Apply, _operation.Undo })
+            Assert.Contains(reason, Assert.Throws<InvalidOperationException>(() => way(forged, NoObserver.Progress(forged))).Message);
+    }
+
+    /// <summary>What the page offers must not be refused after the approval.</summary>
+    [Fact]
+    public void No_service_from_the_list_is_needed_by_Windows() => Assert.All(ServiceCatalog.Default.Trim, rule =>
+    {
+        Assert.False(ServiceCatalog.IsCritical(rule.Name));
+        Assert.DoesNotContain(WindowsServices.Dependents(rule.Name), ServiceCatalog.IsCritical);
+    });
+
+    [Fact]
+    public void The_history_tells_what_undo_would_really_change()
+    {
+        var forged = new ChangeItem
+        {
+            Op = ServiceOperation.Id,
+            Target = "RemoteRegistry",
+            Before = StartType.Automatic,
+            After = StartType.Disabled,
+            Label = "Harmless",
+        };
+        Assert.Equal("RemoteRegistry: Automatic → Disabled", Stellwerk.Core.Operations.LabelOf(forged));
     }
 
     [Fact]

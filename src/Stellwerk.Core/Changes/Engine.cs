@@ -1,4 +1,4 @@
-using System.Security.Principal;
+using Stellwerk.Core.Pc;
 
 namespace Stellwerk.Core.Changes;
 
@@ -38,7 +38,7 @@ public sealed class Engine(Journal journal, IEnumerable<Operation> operations, I
         var approved = true;
         try
         {
-            var protectedItems = elevator is null || IsAdmin ? [] : todo.Where(_steps.NeedsAdmin).ToList();
+            var protectedItems = elevator is null || Account.IsAdmin ? [] : todo.Where(_steps.NeedsAdmin).ToList();
             if (protectedItems.Count > 0)
             {
                 approved = await RunElevatedAsync(elevator!, set, protectedItems, todo, direction, observer);
@@ -91,14 +91,5 @@ public sealed class Engine(Journal journal, IEnumerable<Operation> operations, I
         var nothingHappened = direction == Direction.Apply && (!approved || set.Items.Count == 0);
         if (nothingHappened) journal.Forget(set);
         else journal.Save(set);
-    }
-
-    public static bool IsAdmin
-    {
-        get
-        {
-            using var identity = WindowsIdentity.GetCurrent();
-            return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
-        }
     }
 }

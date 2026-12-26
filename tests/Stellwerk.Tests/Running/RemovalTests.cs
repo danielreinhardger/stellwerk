@@ -38,6 +38,22 @@ public class RemovalTests : TemporaryFolder
         Assert.Equal(2, history.Sets.Count);
     }
 
+    /// <summary>Another user could put a file of many gigabytes there, and the removal would fail for everyone.</summary>
+    [Fact]
+    public void A_record_that_is_far_too_large_is_not_read()
+    {
+        Directory.CreateDirectory(In("journal"));
+        using (var file = File.Create(In("journal", "x.json"))) file.SetLength(5 << 20);
+        Assert.Equal([In("journal", "x.json")], new Journal(In("journal")).Read().Unreadable);
+        Assert.EndsWith("Remove Stellwerk anyway?", Removal.QuestionWhenUnknown);
+
+        var data = DataFolder.Of(In("full"));
+        Directory.CreateDirectory(data.Journal);
+        foreach (var name in new[] { "1.json", "2.json", "3.json" })
+            using (var file = File.Create(Path.Combine(data.Journal, name))) file.SetLength(3 << 20);
+        Assert.Equal([data.Journal], Removal.Read([data]).Unreadable);
+    }
+
     [Fact]
     public void A_damaged_record_counts_because_nobody_knows() =>
         Assert.StartsWith("1 change is still in force", Removal.Question(new([], ["damaged.json"])));

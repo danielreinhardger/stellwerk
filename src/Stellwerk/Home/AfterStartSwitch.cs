@@ -64,7 +64,7 @@ public sealed class AfterStartSwitch(Worker worker, StartNotes notes) : TaskSwit
 
     protected override (bool IsOn, string Text) Read()
     {
-        var isOn = AfterStart.IsOnFor(RegistryValues.Me);
+        var isOn = AfterStart.IsOnFor(Account.Me);
         return (isOn, Describe(isOn, notes.Chosen.Count > 0, notes.Last));
     }
 

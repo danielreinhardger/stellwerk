@@ -1,5 +1,8 @@
+using System.Security.AccessControl;
+using System.Security.Principal;
 using Stellwerk.Core.Changes;
 using Stellwerk.Core.Common;
+using Stellwerk.Core.Pc;
 using Stellwerk.Tests.Support;
 
 namespace Stellwerk.Tests.Changes;
@@ -11,7 +14,9 @@ public class ElevatedHelperTests : TemporaryFolder
 
     readonly FakeOperation _operation = new() { State = { ["a"] = "1", ["b"] = "1" }, Broken = { "b" }, Protected = { "a", "b" } };
 
-    string WritePlan(params ChangeItem[] items) => Write("plan.json", Json.Write(new ChangeSet { Items = [.. items] }));
+    const string OneRun = "0123456789abcdef0123456789abcdef";
+
+    string WritePlan(params ChangeItem[] items) => Write(OneRun + ".json", Json.Write(new ChangeSet { Items = [.. items] }));
 
     static ChangeItem Item(string target)
     {
@@ -23,7 +28,7 @@ public class ElevatedHelperTests : TemporaryFolder
     int Run(Direction direction, string plan, string? checksum = null) =>
         ElevatedHelper.Run(direction, plan, checksum ?? Checksum.OfFile(plan), [_operation], In("answers"));
 
-    ChangeSet Result => Json.Read<ChangeSet>(File.ReadAllText(In("answers", "plan.json.result")));
+    ChangeSet Result => Json.Read<ChangeSet>(File.ReadAllText(In("answers", OneRun, "result.json")));
 
     [Fact]
     public void Helper_runs_the_plan_and_reports_back()
@@ -33,7 +38,7 @@ public class ElevatedHelperTests : TemporaryFolder
         Assert.Equal(("2", "1"), (_operation.State["a"], _operation.State["b"]));
 
         Assert.Equal([ItemStatus.Done, ItemStatus.Failed], Result.Items.Select(i => i.Status));
-        Assert.Contains("Applying: a", File.ReadAllText(In("answers", "plan.json.log")));
+        Assert.Contains("Applying: a", File.ReadAllText(In("answers", OneRun, "log.txt")));
         Assert.Equal([plan], Directory.GetFiles(Folder));       // nothing is written next to the plan, where others could redirect it
     }
 
@@ -60,11 +65,61 @@ public class ElevatedHelperTests : TemporaryFolder
     [Fact]
     public void Old_answers_are_forgotten()
     {
-        var (old, recent) = (Write(@"answers\old.log", ""), Write(@"answers\recent.log", ""));
-        File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-2));
+        var (old, recent) = (Write(@"answers\old\log.txt", ""), Write(@"answers\recent\log.txt", ""));
+        var first = Write(@"answers\plan.json.log", "");        // as version 0.1 kept them
+        Directory.SetLastWriteTimeUtc(Path.GetDirectoryName(old)!, DateTime.UtcNow.AddDays(-2));
+        File.SetLastWriteTimeUtc(first, DateTime.UtcNow.AddDays(-2));
         Run(Direction.Apply, WritePlan(Item("a")));
-        Assert.Equal((false, true), (File.Exists(old), File.Exists(recent)));
+        Assert.Equal((false, false, true), (File.Exists(old), File.Exists(first), File.Exists(recent)));
     }
+
+    /// <summary>Other users could open the answers of version 0.1, and with that they could have stopped every change.</summary>
+    [Fact]
+    public void An_old_answer_that_someone_holds_open_stops_nothing()
+    {
+        var old = Write(@"answers\plan.json.log", "");
+        File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-2));
+        using var held = new FileStream(old, FileMode.Open, FileAccess.Read, FileShare.Read);
+        Assert.Equal(Finished, Run(Direction.Apply, WritePlan(Item("a"))));
+        Assert.Equal("2", _operation.State["a"]);
+    }
+
+    /// <summary>GitHub runs the tests with administrator rights, and only then the helper sets rights on the folder.</summary>
+    [Fact]
+    public void Only_whoever_asked_can_read_the_answer()
+    {
+        if (!Account.IsAdmin) return;
+        Run(Direction.Apply, WritePlan(Item("a")));
+        var rights = new DirectoryInfo(In("answers", OneRun)).GetAccessControl();
+        Assert.True(rights.AreAccessRulesProtected);
+        var writers = rights.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>()
+            .Where(r => r.FileSystemRights.HasFlag(FileSystemRights.WriteData)).Select(r => r.IdentityReference.Value).Order();
+        Assert.Equal(["S-1-5-18", "S-1-5-32-544"], writers);       // Windows and administrators
+    }
+
+    /// <summary>The name of the plan becomes the name of a folder that gets rights of its own.</summary>
+    [Theory]
+    [InlineData("...json")]         // without its ending, this is the folder above
+    [InlineData(".json")]
+    [InlineData("app.json")]
+    public void A_plan_only_gets_a_folder_of_its_own(string name)
+    {
+        var plan = Write(name, Json.Write(new ChangeSet { Items = [Item("a")] }));
+        Assert.Throws<InvalidOperationException>(() => Run(Direction.Apply, plan));
+        Assert.Equal("1", _operation.State["a"]);
+        Assert.False(Directory.Exists(In("answers")));
+    }
+
+    [Fact]
+    public void The_folder_of_an_earlier_run_is_not_used_again()
+    {
+        Assert.Equal(Finished, Run(Direction.Apply, WritePlan(Item("a"))));
+        Assert.Throws<InvalidOperationException>(() => Run(Direction.Undo, WritePlan(Item("a"))));
+    }
+
+    [Fact]
+    public void A_plan_on_another_PC_is_not_opened() =>
+        Assert.Throws<InvalidOperationException>(() => Run(Direction.Apply, @"\\server\share\plan.json", "x"));
 
     [Fact]
     public void Helper_refuses_a_plan_that_was_changed_after_the_approval()
@@ -100,6 +155,18 @@ public class ElevatedHelperTests : TemporaryFolder
         tail.Pump(shown.Add);
         tail.Pump(shown.Add);
         Assert.Equal(["Applying: ü → a", "  done"], shown);
+    }
+
+    [Fact]
+    public void A_log_that_cannot_be_read_does_not_end_the_wait()
+    {
+        var file = Write("run.log", "one\r\n");
+        var shown = new List<string>();
+        var tail = new LogTail(file);
+        using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None)) tail.Pump(shown.Add);
+        Assert.Empty(shown);
+        tail.Pump(shown.Add);
+        Assert.Equal(["one"], shown);
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using Stellwerk.Common;
+using Stellwerk.Core;
 using Stellwerk.Core.Changes;
 
 namespace Stellwerk.History;
@@ -63,11 +64,16 @@ public sealed class HistoryEntry : Entry
         return changes.Items.Exists(i => i.Status == ItemStatus.Pending) ? ("Interrupted", Tone.Warn) : ("", Tone.None);
     }
 
-    static HistoryLine Describe(ChangeItem item) => item.Status switch
+    static HistoryLine Describe(ChangeItem item)
     {
-        ItemStatus.Failed => new($"{item.Label}: not done. {item.Message}", Tone.Bad),
-        ItemStatus.Pending => new($"{item.Label}: interrupted, may be half done", Tone.Warn),
-        ItemStatus.Undone => new($"{item.Label}: undone"),
-        _ => new(item.Message is null ? item.Label : $"{item.Label}. {item.Message}"),
-    };
+        var label = Operations.LabelOf(item);
+        return item.Status switch
+        {
+            ItemStatus.Failed => new($"{label}: not done. {item.Message}", Tone.Bad),
+            ItemStatus.Pending when item.Message is null => new($"{label}: interrupted, may be half done", Tone.Warn),
+            ItemStatus.Pending => new($"{label}: only half done. {item.Message}", Tone.Warn),
+            ItemStatus.Undone => new($"{label}: undone"),
+            _ => new(item.Message is null ? label : $"{label}. {item.Message}"),
+        };
+    }
 }

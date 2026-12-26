@@ -64,6 +64,13 @@ public static class WindowsServices
         return key?.GetValue("Type") is int type && (type & (OwnProcess | SharedProcess)) == 0;
     }
 
+    /// <summary>The per-user service that belongs to one signed-in user, such as Name_1a2b3c.</summary>
+    public static bool IsInstance(string service)
+    {
+        using var key = Open(service);
+        return key?.GetValue("Type") is int type && (type & PerUserInstance) != 0;
+    }
+
     /// <summary>Windows guards it against everyone, administrators included. Virus scanners get this protection.</summary>
     public static bool IsProtected(string service)
     {
@@ -134,8 +141,13 @@ public static class WindowsServices
         key.SetValue("Start", (int)code, RegistryValueKind.DWord);
     }
 
-    static RegistryKey? Open(string service, bool writable = false) =>
-        Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Services\{service}", writable);
+    /// <summary>
+    /// Null also for names that no service can have. The registry ignores a backslash at the end, and Windows everything after a null
+    /// character, so both would find a service whose real name was refused.
+    /// </summary>
+    static RegistryKey? Open(string service, bool writable = false) => service.Any(c => char.IsControl(c) || c is '\\' or '/')
+        ? null
+        : Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Services\{service}", writable);
 
     /// <summary>Looks up texts that are stored as "@file.dll,-123".</summary>
     static string? Text(string? raw)

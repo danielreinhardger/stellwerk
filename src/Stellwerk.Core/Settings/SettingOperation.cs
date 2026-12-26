@@ -1,4 +1,3 @@
-using System.Security.Principal;
 using System.Text.Json;
 using Stellwerk.Core.Changes;
 using Stellwerk.Core.Pc;
@@ -10,6 +9,8 @@ public sealed class SettingOperation(IReadOnlyList<SettingRule>? catalog = null)
 {
     public const string Id = "setting";
     const string User = "user", NewKeys = "newKeys";
+    /// <summary>In characters.</summary>
+    const int LongestValue = 4096;
 
     readonly IReadOnlyList<SettingRule> _catalog = catalog ?? SettingCatalog.Rules;
 
@@ -22,14 +23,15 @@ public sealed class SettingOperation(IReadOnlyList<SettingRule>? catalog = null)
 
     public override string Name => Id;
     public override bool NeedsAdmin(ChangeItem item) => Parse(item.After!).Exists(v => v.NeedsAdmin);
-    public override string? Read(ChangeItem item) => Write(RegistryOf(item).Now(Parse(item.After!)));
+    public override string? Read(ChangeItem item) => Write(RegistryOf(item).Now(Checked(item, item.After!)));
+    public override string LabelOf(ChangeItem item) => RuleOf(item)?.Title ?? item.Label;
 
     /// <summary>The registry as the user sees it who asked for the change.</summary>
     static RegistryValues RegistryOf(ChangeItem item)
     {
-        var user = item.Data.GetValueOrDefault(User);
-        if (user is not null) _ = new SecurityIdentifier(user);     // refuses anything that is no user id
-        return new(user);
+        if (item.Data.GetValueOrDefault(User) is { } user) return new(Account.MustBeMine(user));
+        if (Account.HasExtraRights) throw new InvalidOperationException("This does not say whose settings are meant.");
+        return new();
     }
 
     public override void Prepare(IReadOnlyList<ChangeItem> items)
@@ -37,32 +39,49 @@ public sealed class SettingOperation(IReadOnlyList<SettingRule>? catalog = null)
         base.Prepare(items);
         foreach (var item in items)
         {
-            item.Data[User] = RegistryValues.Me;
+            _ = Checked(item, item.Before!);        // what undo would refuse must not be replaced in the first place
+            item.Data[User] = Account.Me;
             item.Data[NewKeys] = JsonSerializer.Serialize(new RegistryValues().MissingKeys(Parse(item.After!)));
         }
     }
 
     public override void Apply(ChangeItem item, StepProgress progress)
     {
-        Put(item, item.After!);
-        item.Message = RuleOf(item)!.Effect;
+        var values = Checked(item, item.After!);
+        var rule = RuleOf(item)!;
+        if (!values.SequenceEqual(rule.Values))
+            throw new InvalidOperationException($"Stellwerk sets other values for \"{rule.Title}\", so nothing was changed.");
+        Put(item, values);
+        item.Message = rule.Effect;
     }
 
     public override void Undo(ChangeItem item, StepProgress progress)
     {
-        Put(item, item.Before!);
+        Put(item, Checked(item, item.Before!));
         var created = JsonSerializer.Deserialize<List<string>>(item.Data.GetValueOrDefault(NewKeys) ?? "[]")!;
         // Longest first, so a parent is empty by the time it is looked at.
         foreach (var key in created.Where(key => IsPartOfRule(item, key)).OrderByDescending(key => key.Length))
             RegistryOf(item).RemoveIfEmpty(key);
     }
 
-    /// <summary>Runs with administrator rights, so it only ever touches values from the list.</summary>
-    void Put(ChangeItem item, string state)
+    /// <summary>The values of a state. This runs with administrator rights, so all of them have to be on the list.</summary>
+    List<RegistryItem> Checked(ChangeItem item, string state)
     {
-        var (values, allowed, registry) = (Parse(state), RuleOf(item)?.Values ?? [], RegistryOf(item));
+        var (values, allowed) = (Parse(state), RuleOf(item)?.Values ?? []);
         if (values.Find(v => !allowed.Exists(v.IsSameAs)) is { } other)
             throw new InvalidOperationException($"{other.Name} is not on Stellwerk's list of settings.");
+        if (values.Find(v => !IsPlausible(v)) is { } odd)
+            throw new InvalidOperationException($"{odd.Name} has a value that Windows does not use there, so nothing was changed.");
+        return values;
+    }
+
+    /// <summary>Everything that needs administrator rights is a number. For the rest, the user could write anything there anyway.</summary>
+    static bool IsPlausible(RegistryItem value) => value.Data is not { } data
+        || (value.NeedsAdmin ? data.StartsWith("dword:", StringComparison.Ordinal) : data.Length <= LongestValue);
+
+    static void Put(ChangeItem item, List<RegistryItem> values)
+    {
+        var registry = RegistryOf(item);
         foreach (var value in values) registry.Write(value);
         if (!registry.Now(values).SequenceEqual(values)) throw new InvalidOperationException("Windows did not accept every value.");
     }

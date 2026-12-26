@@ -40,16 +40,21 @@ public sealed partial class DesktopPrograms(IReadOnlyList<DesktopProgram> all)
             DateTime.TryParseExact(text, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null;
     }
 
-    /// <summary>The entry for a name from winget, which shortens long names with "…". One with an icon is preferred.</summary>
+    /// <summary>
+    /// The entry for a name from winget, which shortens long names with "…". One with an icon is preferred. When several programs fit a
+    /// shortened name, the answer has just that name: showing one of them could remove another.
+    /// </summary>
     public DesktopProgram? Match(string wingetName)
     {
-        var shortened = wingetName.EndsWith('…');
+        if (!wingetName.EndsWith('…')) return Best(all.Where(p => p.Name.Equals(wingetName, StringComparison.OrdinalIgnoreCase)));
         var start = wingetName.TrimEnd('…');
-        return all.Where(p => shortened
-                ? p.Name.StartsWith(start, StringComparison.OrdinalIgnoreCase)
-                : p.Name.Equals(wingetName, StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(p => p.Icon is not null).FirstOrDefault();
+        var fitting = all.Where(p => p.Name.StartsWith(start, StringComparison.OrdinalIgnoreCase)).ToList();
+        return fitting.DistinctBy(p => p.Name, StringComparer.OrdinalIgnoreCase).Count() > 1
+            ? new(wingetName, null, null, null, 0, null)
+            : Best(fitting);
     }
+
+    static DesktopProgram? Best(IEnumerable<DesktopProgram> same) => same.OrderByDescending(p => p.Icon is not null).FirstOrDefault();
 
     /// <summary>
     /// Shared parts that other programs need: removing them breaks things without freeing anything worth having. And Stellwerk itself,

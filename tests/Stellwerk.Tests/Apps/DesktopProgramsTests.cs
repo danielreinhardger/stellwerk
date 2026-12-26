@@ -26,6 +26,16 @@ public class DesktopProgramsTests
         Assert.Null(programs.Match("A very"));
     }
 
+    /// <summary>Otherwise the list would show one program and remove another.</summary>
+    [Fact]
+    public void A_shortened_name_that_fits_several_programs_stays_as_it_is()
+    {
+        var programs = new DesktopPrograms([Program("Contoso Editor 2025", icon: "a"), Program("Contoso Editor 2026", icon: "b")]);
+        var match = programs.Match("Contoso Edi…");
+        Assert.Equal(("Contoso Edi…", null), (match?.Name, match?.Icon));
+        Assert.Equal("b", programs.Match("Contoso Editor 2026")?.Icon);
+    }
+
     [Fact]
     public void The_entry_with_an_icon_is_preferred()
     {

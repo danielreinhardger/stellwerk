@@ -7,6 +7,10 @@
     <!-- Part of this program runs with administrator rights, so the user's environment must not add code to it. -->
     <AppHostDotNetSearch>Global</AppHostDotNetSearch>
     <StartupHookSupport>false</StartupHookSupport>
+    <!-- Every method is compiled once at most. .NET would otherwise compile many of them again, also its own, to make them faster: 8,000
+         in the first seconds instead of 2,300. That pays off for a server, but here it only takes memory and a second of processor time.
+         Compiling Stellwerk in advance (PublishReadyToRun) brought nothing on top of that and made the installer 60% larger. -->
+    <TieredCompilation>false</TieredCompilation>
     <ApplicationIcon>stellwerk.ico</ApplicationIcon>
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <Description>Reversible tuning for Windows 11</Description>

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security.Principal;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Win32;
@@ -26,16 +25,6 @@ public sealed record RegistryItem(string Key, string Name, string? Data)
 /// <param name="userId">Whose settings HKCU means. The elevated helper runs under another account, so it has to know. Null = own.</param>
 public sealed class RegistryValues(string? userId = null)
 {
-    /// <summary>The user who runs this program.</summary>
-    public static string Me
-    {
-        get
-        {
-            using var identity = WindowsIdentity.GetCurrent();
-            return identity.User!.Value;
-        }
-    }
-
     /// <summary>The same values as they are now.</summary>
     public List<RegistryItem> Now(IEnumerable<RegistryItem> items) => [.. items.Select(i => i with { Data = Read(i) })];
 
@@ -59,15 +48,41 @@ public sealed class RegistryValues(string? userId = null)
     public void Write(RegistryItem item)
     {
         var (root, path) = Locate(item.Key);
+        RefuseLinks(root, path);
         if (item.Data is null)
         {
             using var old = root.OpenSubKey(path, writable: true);
-            old?.DeleteValue(item.Name, throwOnMissingValue: false);
+            if (old is null) return;
+            RefuseLink(old, root, path);
+            old.DeleteValue(item.Name, throwOnMissingValue: false);
             return;
         }
         var (data, kind) = Parse(item.Data);
         using var key = root.CreateSubKey(path);
+        RefuseLink(key, root, path);        // the very key that is written to, whatever has changed since the first look
         key.SetValue(item.Name, data, kind);
+    }
+
+    /// <summary>Looks at the nearest key that exists, so that nothing is made at the other end of a link.</summary>
+    void RefuseLinks(RegistryKey root, string path)
+    {
+        for (var part = path; part.Contains('\\'); part = part[..part.LastIndexOf('\\')])
+        {
+            using var key = root.OpenSubKey(part);
+            if (key is null) continue;
+            RefuseLink(key, root, part);
+            return;
+        }
+    }
+
+    /// <summary>
+    /// With administrator rights, a link in the user's part would lead to a key that the user's programs cannot change themselves.
+    /// Without them, there is nothing to gain.
+    /// </summary>
+    void RefuseLink(RegistryKey key, RegistryKey root, string path)
+    {
+        if (root.Name == Registry.LocalMachine.Name || !Account.IsAdmin) return;
+        RegistryPath.MustBe(key, root.Name == Registry.Users.Name ? path : $@"{Account.Me}\{path}");
     }
 
     static (object Data, RegistryValueKind Kind) Parse(string text)
@@ -112,7 +127,10 @@ public sealed class RegistryValues(string? userId = null)
     {
         var (root, path) = Locate(key);
         using (var found = root.OpenSubKey(path))
+        {
             if (found is null || found.ValueCount + found.SubKeyCount > 0) return;
+            RefuseLink(found, root, path);
+        }
         root.DeleteSubKey(path, throwOnMissingSubKey: false);
     }
 
@@ -123,6 +141,6 @@ public sealed class RegistryValues(string? userId = null)
         if (!key.StartsWith(RegistryItem.User, StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException($"Unknown registry root in {key}");
         var path = key[RegistryItem.User.Length..];
-        return userId is null || userId == Me ? (Registry.CurrentUser, path) : (Registry.Users, $@"{userId}\{path}");
+        return userId is null || userId == Account.Me ? (Registry.CurrentUser, path) : (Registry.Users, $@"{userId}\{path}");
     }
 }

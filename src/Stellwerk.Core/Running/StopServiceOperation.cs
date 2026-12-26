@@ -18,7 +18,7 @@ public sealed class StopServiceOperation : Operation
 
     public override void Apply(ChangeItem item, StepProgress progress)
     {
-        if (OnDemandServices.Stop(item.Target) is { } user) throw new InvalidOperationException($"In use by {user}.");
+        if (new OnDemandServices().Stop(item.Target) is { } user) throw new InvalidOperationException($"In use by {user}.");
     }
 
     public override void Undo(ChangeItem item, StepProgress progress) { }

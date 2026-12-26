@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Security;
+using System.Xml.Linq;
 
 namespace Stellwerk.Core.Pc;
 
@@ -11,21 +12,44 @@ namespace Stellwerk.Core.Pc;
 public sealed class ScheduledTask(
     string name, string arguments, string description, string trigger, string whenBusy, int minutes = 4, string? userId = null)
 {
-    const int CreateOrUpdate = 6, WhileSignedIn = 3, ServiceAccount = 5;
-    /// <summary>Users may read and start the task, but only administrators may change it.</summary>
-    const string Rights = "D:P(A;;FA;;;BA)(A;;FA;;;SY)(A;;GRGX;;;BU)";
+    const int CreateOrUpdate = 6, WhileSignedIn = 3, ServiceAccount = 5, OwnerInformation = 1;
+    const string EveryUser = "BU";
+
+    /// <summary>Only administrators may change it. A task of one user concerns nobody else, one of Windows can be started by all.</summary>
+    string Rights => $"D:P(A;;FA;;;BA)(A;;FA;;;SY)(A;;GRGX;;;{userId ?? EveryUser})";
+
+    /// <summary>Everyone may add a task, under any name. Those of Stellwerk were added with administrator rights.</summary>
+    internal static bool IsFromAdministrator(string owner) =>
+        owner.StartsWith("O:BA", StringComparison.Ordinal) || owner.StartsWith("O:SY", StringComparison.Ordinal);
 
     public bool IsEnabled
     {
         get
         {
-            try { return Folder().GetTask(name).Enabled; }
+            try
+            {
+                var task = Folder().GetTask(name);
+                return task.Enabled && IsFromAdministrator((string)task.GetSecurityDescriptor(OwnerInformation));
+            }
             catch (Exception e) when (e is FileNotFoundException or COMException or UnauthorizedAccessException) { return false; }
         }
     }
 
-    /// <summary>True when it starts for this user, and not only for another one of this PC.</summary>
-    public bool IsEnabledFor(string user) => IsEnabled && ((string)Folder().GetTask(name).Xml).Contains($"<UserId>{user}</UserId>");
+    bool IsForeign
+    {
+        get
+        {
+            try { return !IsFromAdministrator((string)Folder().GetTask(name).GetSecurityDescriptor(OwnerInformation)); }
+            catch (FileNotFoundException) { return false; }
+        }
+    }
+
+    /// <summary>The id of the user it runs for. Null when there is no such task, or this user may not know about it.</summary>
+    public string? Owner => IsEnabled ? OwnerIn((string)Folder().GetTask(name).Xml) : null;
+
+    internal static string? OwnerIn(string xml) =>
+        XDocument.Parse(xml).Descendants().FirstOrDefault(e => e.Name.LocalName == "Principal")
+            ?.Elements().FirstOrDefault(e => e.Name.LocalName == "UserId")?.Value;
 
     public void Run(string argument) => Folder().GetTask(name).Run(argument);
 
@@ -46,6 +70,7 @@ public sealed class ScheduledTask(
         var safe = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles) + Path.DirectorySeparatorChar;
         if (!Path.GetFullPath(program).StartsWith(safe, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("This only works with the installed app. Install Stellwerk first.");
+        if (IsForeign) Delete();        // replacing it would leave it to whoever added it
         var logon = userId is null ? ServiceAccount : WhileSignedIn;
         Folder().RegisterTask(name, Xml(program), CreateOrUpdate, userId ?? "SYSTEM", null, logon, Rights);
     }

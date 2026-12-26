@@ -64,9 +64,9 @@ public static class AutoStop
             return;
         }
         notes.DeleteValue(rule.Name, throwOnMissingValue: false);       // if stopping fails, the time starts again
-        if (OnDemandServices.Stop(rule.Name) is null) notes.SetValue(LastStopValue, $"{rule.Name}|{DateTime.UtcNow:O}");
+        if (new OnDemandServices().Stop(rule.Name) is null) notes.SetValue(LastStopValue, $"{rule.Name}|{DateTime.UtcNow:O}");
 
-        bool IsInUse() => ServiceUsers.Of(new(rule.Name, rule.Idle!, process.Pid)) is not null;
+        bool IsInUse() => ServiceUsers.NameOf(new(rule.Name, rule.Idle!, process.Pid)) is not null;
     }
 
     public static (string Service, DateTime Time)? LastStop()

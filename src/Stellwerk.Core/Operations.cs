@@ -21,4 +21,7 @@ public static class Operations
         new AfterStartOperation(),
         new StopServiceOperation(),
     ];
+
+    /// <summary>What an item is about, or its own text when nobody here knows its kind.</summary>
+    public static string LabelOf(ChangeItem item) => All.FirstOrDefault(o => o.Name == item.Op)?.LabelOf(item) ?? item.Label;
 }

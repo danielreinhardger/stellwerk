@@ -15,10 +15,17 @@ public class StoreAppTests : TemporaryFolder
         Assert.True(AppCatalog.IsProtected(package.Name));
     }
 
+    [Fact]
+    public void Apps_on_another_drive_are_recognised_too() => Assert.Equal("Contoso.Game_abc",
+        StorePackage.OfFile(@"D:\WindowsApps\Contoso.Game_1.0.0.0_x64__abc\game.exe")?.Family);
+
     [Theory]
     [InlineData(@"C:\Program Files\Blender\blender.exe")]
     [InlineData(@"C:\Users\me\AppData\Local\Microsoft\WindowsApps\winget.exe")]
     [InlineData(@"C:\Program Files\WindowsApps")]
+    [InlineData(@"C:\Users\me\WindowsApps\Microsoft.SecHealthUI_1.0_x64__8wekyb3d8bbwe\x.exe")]     // anyone can call a folder that
+    [InlineData(@"C:\WindowsApps\Microsoft.SecHealthUI_1.0_x64__8wekyb3d8bbwe\x.exe")]
+    [InlineData(@"D:\x\WindowsApps\Microsoft.SecHealthUI_1.0_x64__8wekyb3d8bbwe\x.exe")]
     public void Other_programs_have_no_package(string path) => Assert.Null(StorePackage.OfFile(path));
 
     [Theory]

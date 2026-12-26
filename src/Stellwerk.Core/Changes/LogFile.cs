@@ -26,14 +26,24 @@ sealed class LogTail(string path)
 
     public void Pump(Action<string> log)
     {
-        if (!File.Exists(path)) return;
-        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        file.Position = _position;
-        using var reader = new StreamReader(file);
-        var text = reader.ReadToEnd();
+        if (Read() is not { } text) return;
         var end = text.LastIndexOf('\n');       // a line that is still being written comes with the next look
         if (end < 0) return;
         _position += Encoding.UTF8.GetByteCount(text[..(end + 1)]);
         foreach (var line in text[..end].Split('\n')) log(line.TrimEnd('\r'));
+    }
+
+    /// <summary>Null when it cannot be read right now. The log is only to look at, so it must not end the wait for the helper.</summary>
+    string? Read()
+    {
+        try
+        {
+            if (!File.Exists(path)) return null;
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            file.Position = _position;
+            using var reader = new StreamReader(file);
+            return reader.ReadToEnd();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 }

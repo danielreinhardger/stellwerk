@@ -29,6 +29,26 @@ public partial class InstallerTests
         Assert.Contains($"Microsoft.DotNet.DesktopRuntime.{version} ", SourceTree.Read("installer/DotNet.wxs"));
     }
 
+    /// <summary>With only a name, Windows would first look in the folder of the download, where anything can lie.</summary>
+    [Fact]
+    public void Programs_are_started_with_their_full_path()
+    {
+        var command = SourceTree.Read("installer/DotNet.wxs");
+        Assert.Contains(@"&quot;[LocalAppDataFolder]Microsoft\WindowsApps\winget.exe&quot; install", command);
+        Assert.Contains("&quot;[System64Folder]msiexec.exe&quot; /i", command);
+    }
+
+    /// <summary>What the build and the tests bring along must never get the right to change a release.</summary>
+    [Fact]
+    public void Only_the_last_job_may_write_to_the_repository()
+    {
+        var (build, draft) = SourceTree.Read(".github/workflows/release.yml").Split("  draft:") is [var a, var b] ? (a, b) : ("", "");
+        Assert.DoesNotContain(": write", build);
+        Assert.DoesNotContain("github.token", build);
+        Assert.Contains("contents: write", draft);
+        Assert.DoesNotContain("checkout", draft);
+    }
+
     [Fact]
     public void The_licence_page_shows_the_licence()
     {

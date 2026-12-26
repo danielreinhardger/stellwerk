@@ -8,7 +8,7 @@ namespace Stellwerk.Core.Running;
 /// <param name="Problem">Why it still runs, or null when it was stopped.</param>
 public sealed record StopResult(RunningItem Item, string? Problem);
 
-/// <summary>Stops services through the elevated helper, for when the installed task is missing. Windows then asks for approval.</summary>
+/// <summary>Stops services through the elevated helper, for when the task is missing or does not answer. Windows then asks.</summary>
 public sealed class StopWithApproval(Engine engine, IRunObserver observer)
 {
     public async Task<IReadOnlyList<StopResult>> StopAsync(IReadOnlyList<RunningItem> services)
@@ -44,13 +44,12 @@ public sealed class Stopper(StopWithApproval? approval = null)
     async Task<IReadOnlyList<StopResult>> StopServicesAsync(IReadOnlyList<RunningItem> items)
     {
         if (items.Count == 0) return [];
-        if (await Task.Run(() => StopRequest.IsAvailable))
-        {
-            var problems = await StopRequest.StopAsync([.. items.Select(i => i.Service!)]);
-            return [.. items.Select(i => new StopResult(i, problems[i.Service!]))];
-        }
-        if (approval is null) return [.. items.Select(i => new StopResult(i, "Stopping it needs approval."))];
-        return await approval.StopAsync(items);
+        var problems = await Task.Run(() => StopRequest.IsAvailable) ? await StopRequest.StopAsync([.. items.Select(i => i.Service!)]) : [];
+        var hasAnswer = items.ToLookup(i => problems.ContainsKey(i.Service!));
+        List<StopResult> results = [.. hasAnswer[true].Select(i => new StopResult(i, problems[i.Service!]))];
+        if (!hasAnswer.Contains(false)) return results;
+        if (approval is null) return [.. results, .. hasAnswer[false].Select(i => new StopResult(i, "Stopping it needs approval."))];
+        return [.. results, .. await approval.StopAsync([.. hasAnswer[false]])];
     }
 
     static StopResult TryStopProgram(RunningItem item)

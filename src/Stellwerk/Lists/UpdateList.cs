@@ -74,7 +74,10 @@ public sealed class UpdateList(AppDetails details, SharedWindowsUpdate windowsUp
         return new()
         {
             Title = row.Name,
-            Detail = isExact ? program?.Publisher ?? row.Id : "The installed version is unknown, so this cannot be undone.",
+            // The id says what winget will really install, whatever the program calls itself.
+            Detail = !isExact ? $"{row.Id}  ·  The installed version is unknown, so this cannot be undone."
+                : program?.Publisher is { } publisher ? $"{publisher}  ·  {row.Id}"
+                : row.Id,
             Picture = program is null ? NoPicture : Icons.ForProgram(program),
             Group = Programs,
             State = $"{row.Version} → {row.Available}",

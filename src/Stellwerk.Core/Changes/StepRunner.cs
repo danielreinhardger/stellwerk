@@ -28,10 +28,18 @@ public sealed class StepRunner(IEnumerable<Operation> operations)
         catch (Exception e)
         {
             item.Message = e.Message;
-            if (direction == Direction.Apply) item.Status = ItemStatus.Failed;      // a failed undo can be tried again
+            // A failed undo can be tried again. A change that failed halfway has to stay undoable.
+            if (direction == Direction.Apply) item.Status = IsHalfDone(item) ? ItemStatus.Pending : ItemStatus.Failed;
             observer.Log("  FAILED: " + e.Message);
         }
         observer.OnStep(item, "");
+    }
+
+    bool IsHalfDone(ChangeItem item)
+    {
+        if (item.Before is null || !_operations.TryGetValue(item.Op, out var operation)) return false;
+        try { return operation.Read(item) != item.Before; }
+        catch (Exception) { return false; }     // then nothing could be changed either
     }
 
     void Apply(ChangeItem item, StepProgress progress)

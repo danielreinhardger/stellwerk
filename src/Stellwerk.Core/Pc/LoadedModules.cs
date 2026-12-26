@@ -24,11 +24,11 @@ public sealed class LoadedModules(IEnumerable<string> wanted)
         foreach (var pid in _known.Keys.Where(pid => running.Find(pid) is null).ToList()) _known.Remove(pid);
     }
 
-    /// <summary>The wanted DLLs that this process has loaded. Empty when Windows does not let us look.</summary>
-    public IReadOnlySet<string> Of(ProcessEntry process)
+    /// <summary>The wanted DLLs that this process has loaded. Null when Windows does not let us look.</summary>
+    public IReadOnlySet<string>? Of(ProcessEntry process)
     {
         using var handle = ProcessAccess.Open(process.Pid, ProcessRights.Query | ProcessRights.ReadMemory);
-        if (handle is null || Handles(handle) is not { } now) return new HashSet<string>();
+        if (handle is null || Handles(handle) is not { } now) return null;
 
         var known = _known.GetValueOrDefault(process.Pid);
         if (known?.Created != process.Created) known = new(process.Created, [], []);

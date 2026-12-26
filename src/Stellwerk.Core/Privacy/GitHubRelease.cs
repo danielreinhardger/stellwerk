@@ -9,13 +9,14 @@ namespace Stellwerk.Core.Privacy;
 /// </summary>
 public sealed record GitHubRelease(string Repository, string Tag, string File, string Sha256)
 {
+    const long LargestFile = 100 << 20;
     static readonly HttpClient Http = CreateClient();
 
     string Address => $"https://github.com/{Repository}/releases/download/{Tag}/{File}";
 
     static HttpClient CreateClient()
     {
-        var client = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+        var client = new HttpClient { Timeout = TimeSpan.FromMinutes(10), MaxResponseContentBufferSize = LargestFile };
         client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Stellwerk", "1.0"));
         return client;
     }

@@ -10,13 +10,13 @@ public class OnDemandServicesTests
     [InlineData("LanmanServer")]
     public void Only_services_from_the_list_are_stopped(string service)
     {
-        var refused = Assert.Throws<InvalidOperationException>(() => OnDemandServices.Stop(service));
+        var refused = Assert.Throws<InvalidOperationException>(() => OnDemandServices.RuleFor(service));
         Assert.Equal($"{service} is not on the list of services that can be stopped.", refused.Message);
     }
 
     [Theory]
     [InlineData("stopped", null)]
-    [InlineData("used:Windows Scan", "In use by Windows Scan.")]
+    [InlineData("used", "Something uses it right now.")]
     [InlineData("failed:It did not stop within 20 seconds.", "It did not stop within 20 seconds.")]
     [InlineData("something else", "something else")]
     public void Answers_of_the_task_are_explained(string outcome, string? shown) => Assert.Equal(shown, StopRequest.Explain(outcome));

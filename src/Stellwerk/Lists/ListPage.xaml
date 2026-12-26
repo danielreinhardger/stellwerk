@@ -7,14 +7,11 @@
 
     <!-- Takes the place of the check box while Stellwerk works on the row -->
     <DataTemplate x:Key="PhaseCell" DataType="{x:Type l:Row}">
-      <Grid x:Name="Cell" Width="20" Margin="0,0,14,0">
+      <Grid Width="20" Margin="0,0,14,0">
         <Control x:Name="Working" Style="{StaticResource Ring}" Visibility="Collapsed"/>
         <TextBlock x:Name="Symbol" Style="{StaticResource Glyph}"/>
       </Grid>
       <DataTemplate.Triggers>
-        <DataTrigger Binding="{Binding Phase}" Value="None">
-          <Setter TargetName="Cell" Property="Visibility" Value="Collapsed"/>
-        </DataTrigger>
         <DataTrigger Binding="{Binding Phase}" Value="Waiting">
           <Setter TargetName="Symbol" Property="Text" Value="{x:Static c:Glyphs.Clock}"/>
           <Setter TargetName="Symbol" Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}"/>
@@ -49,7 +46,7 @@
                       IsChecked="{Binding IsSelected}"
                       IsEnabled="{Binding DataContext.IsIdle, RelativeSource={RelativeSource AncestorType=UserControl}}"
                       AutomationProperties.Name="{Binding Title}"/>
-            <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource PhaseCell}"/>
+            <ContentPresenter x:Name="Progress" Content="{Binding}" ContentTemplate="{StaticResource PhaseCell}"/>
             <ContentPresenter Grid.Column="1" Content="{Binding}" ContentTemplate="{StaticResource IconCell}"
                               VerticalAlignment="Center" Margin="0,0,16,0"/>
             <StackPanel Grid.Column="2" VerticalAlignment="Center">
@@ -68,10 +65,14 @@
             <ToggleButton Grid.Column="5" Style="{StaticResource DetailsToggle}"
                           AutomationProperties.Name="{Binding Title, StringFormat=Details of {0}}"/>
           </Grid>
-          <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource DetailsCell}" MouseLeftButtonUp="OnDetailsClick"/>
+          <ContentPresenter Content="{Binding}" Style="{StaticResource DetailsPlace}" MouseLeftButtonUp="OnDetailsClick"/>
         </StackPanel>
       </Border>
       <DataTemplate.Triggers>
+        <!-- Most rows never get to that, so it is only made for those that do -->
+        <DataTrigger Binding="{Binding Phase}" Value="None">
+          <Setter TargetName="Progress" Property="Visibility" Value="Collapsed"/>
+        </DataTrigger>
         <MultiDataTrigger>
           <MultiDataTrigger.Conditions>
             <Condition Binding="{Binding CanSelect}" Value="True"/>

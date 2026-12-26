@@ -11,6 +11,7 @@ public static class CommandLineTool
     static readonly TimeSpan Patience = TimeSpan.FromMinutes(60);
 
     /// <param name="onLine">Gets every line with text as it arrives, from a background thread.</param>
+    /// <param name="environment">All of its variables. Null = those of this program.</param>
     public static ToolResult Run(string program, IEnumerable<string> arguments, Action<string>? onLine = null,
         IReadOnlyDictionary<string, string>? environment = null, string? folder = null)
     {
@@ -54,8 +55,9 @@ public static class CommandLineTool
             WorkingDirectory = folder ?? Environment.SystemDirectory,
         };
         foreach (var argument in arguments) setup.ArgumentList.Add(argument);
-        setup.Environment.Remove("PSModulePath");       // a PowerShell 7 parent would break Windows PowerShell 5.1
-        foreach (var (name, value) in environment ?? new Dictionary<string, string>()) setup.Environment[name] = value;
+        if (environment is null) return setup;
+        setup.Environment.Clear();
+        foreach (var (name, value) in environment) setup.Environment[name] = value;
         return setup;
     }
 }

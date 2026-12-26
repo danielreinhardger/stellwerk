@@ -15,18 +15,18 @@ public class LoadedModulesTests
     {
         using var ping = StartedProgram.Ping(folder);
         var modules = new LoadedModules([Network.ToLowerInvariant(), Unrelated]);
-        Assert.True(StartedProgram.Soon(() => modules.Of(ping.Entry).Count > 0));
-        Assert.Equal([Network], modules.Of(ping.Entry), StringComparer.OrdinalIgnoreCase);
+        Assert.True(StartedProgram.Soon(() => modules.Of(ping.Entry)?.Count > 0));
+        Assert.Equal([Network], modules.Of(ping.Entry)!, StringComparer.OrdinalIgnoreCase);
         ping.Process.Refresh();
         Assert.Contains(ping.Process.Modules.Cast<ProcessModule>(),
             m => m.FileName.Contains(loadedFrom, StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
-    public void A_process_that_ended_has_loaded_nothing()
+    public void Not_being_able_to_look_is_something_else_than_finding_nothing()
     {
         ProcessEntry entry;
         using (var ping = StartedProgram.Ping()) entry = ping.Entry;
-        Assert.Empty(new LoadedModules([Network]).Of(entry));
+        Assert.Null(new LoadedModules([Network]).Of(entry));
     }
 }

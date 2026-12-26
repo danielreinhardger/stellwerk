@@ -1,4 +1,8 @@
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Stellwerk.Core.Pc;
 
 namespace Stellwerk.Core.Privacy;
 
@@ -20,11 +24,12 @@ public sealed record NoidChoices(IReadOnlyList<string> Modules, string Dns, stri
 public sealed record NoidCopy(string Folder, string Version, int Sessions);
 
 /// <summary>What Stellwerk knows about noid-privacy, whose official release does the hardening.</summary>
-public static class Noid
+public static partial class Noid
 {
     public const string ScriptName = "NoIDPrivacy.ps1";
     public const string AntiAI = "AntiAI", KeepDns = "KEEP", RecommendedMode = "MSRecommended";
-    const string Repository = "NexusOne23/noid-privacy";
+    const string Repository = "NexusOne23/noid-privacy", Backups = "Backups";
+    const string TrustedInstaller = "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464";
     public const string HomePage = "https://github.com/" + Repository;
 
     /// <summary>
@@ -53,26 +58,59 @@ public static class Noid
     {
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         string[] usual = [Path.Combine(home, "NoIDPrivacy"), @"C:\NoIDPrivacy", Path.Combine(home, @"Downloads\NoIDPrivacy")];
-        return [.. usual.Where(folder => File.Exists(Path.Combine(folder, ScriptName)))
-            .Select(folder => new NoidCopy(folder, VersionOf(folder), SessionsOf(folder).Count))];
+        return [.. usual.Select(CopyIn).OfType<NoidCopy>()];
     }
 
+    /// <summary>
+    /// Null when there is none, or when it is not the user's: everybody may make a folder at the top of the drive, and Stellwerk must not
+    /// recommend to keep what someone else has put there.
+    /// </summary>
+    internal static NoidCopy? CopyIn(string folder)
+    {
+        try
+        {
+            var home = new DirectoryInfo(folder);
+            if (!home.Exists || LocalPath.IsLink(folder) || !IsTrusted(home) || !File.Exists(Path.Combine(folder, ScriptName))) return null;
+            var sessions = LocalPath.IsLink(Path.Combine(folder, Backups)) ? 0 : SessionsOf(folder).Count;
+            return new(folder, VersionOf(folder), sessions);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>True when it belongs to this user or to administrators, and nobody else can change what is in it.</summary>
+    static bool IsTrusted(DirectoryInfo folder)
+    {
+        const FileSystemRights change = FileSystemRights.WriteData | FileSystemRights.AppendData | FileSystemRights.Delete
+            | FileSystemRights.DeleteSubdirectoriesAndFiles | FileSystemRights.ChangePermissions | FileSystemRights.TakeOwnership;
+        var rights = folder.GetAccessControl();
+        return IsFriend((SecurityIdentifier?)rights.GetOwner(typeof(SecurityIdentifier)))
+            && rights.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>()
+                .Where(rule => rule.AccessControlType == AccessControlType.Allow && (rule.FileSystemRights & change) != 0)
+                .All(rule => IsFriend((SecurityIdentifier)rule.IdentityReference));
+    }
+
+    static bool IsFriend(SecurityIdentifier? who) => who is not null && (who.Value is TrustedInstaller || who.Value == Account.Me
+        || who.IsWellKnown(WellKnownSidType.BuiltinAdministratorsSid) || who.IsWellKnown(WellKnownSidType.LocalSystemSid)
+        || who.IsWellKnown(WellKnownSidType.CreatorOwnerSid));
+
+    /// <summary>"?" for anything that does not look like a version.</summary>
     static string VersionOf(string folder)
     {
-        var file = Path.Combine(folder, "VERSION");
-        return File.Exists(file) ? File.ReadAllText(file).Trim() : "?";
+        const int longest = 40;
+        var file = new FileInfo(Path.Combine(folder, "VERSION"));
+        if (!file.Exists || LocalPath.IsLink(file.FullName) || file.Length > longest) return "?";
+        var text = File.ReadAllText(file.FullName).Trim();
+        return Version().IsMatch(text) ? text : "?";
     }
+
+    [GeneratedRegex(@"^v?\d+(\.\d+){1,3}\z")] private static partial Regex Version();
 
     /// <summary>The folder of every backup that this copy has made.</summary>
     public static List<string> SessionsOf(string folder)
     {
-        var backups = Path.Combine(folder, "Backups");
+        var backups = Path.Combine(folder, Backups);
         return Directory.Exists(backups) ? [.. Directory.GetDirectories(backups, "Session_*")] : [];
     }
-
-    /// <summary>The first backup that was made after a run began. Later ones belong to later runs.</summary>
-    public static string? BackupSince(DateTime start, IEnumerable<string> folders) =>
-        folders.SelectMany(SessionsOf).Where(s => Directory.GetCreationTimeUtc(s) >= start).MinBy(Directory.GetCreationTimeUtc);
 
     /// <summary>The shipped configuration with only the chosen modules switched on.</summary>
     public static string BuildConfig(string shipped, NoidChoices choices)

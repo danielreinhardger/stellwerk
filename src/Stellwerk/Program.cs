@@ -2,6 +2,7 @@ using System.Windows;
 using Stellwerk.Core;
 using Stellwerk.Core.Changes;
 using Stellwerk.Core.Common;
+using Stellwerk.Core.Pc;
 using Stellwerk.Core.Running;
 using Stellwerk.Dev;
 
@@ -17,12 +18,29 @@ public static class Program
     {
         try
         {
+            if (arguments is [ElevatedHelper.Switch or StopRequest.SetupSwitch or Removal.Switch, ..]) CleanEnvironment.Use();
             if (RunWithoutWindow(arguments) is { } result) return result;
+            if (Account.HasExtraRights) return Refuse();
         }
         catch (Exception) { return Failed; }        // whoever started this only sees the number
         var app = new App();
         app.InitializeComponent();
         return app.Run();
+    }
+
+    /// <summary>
+    /// The window starts programs, reads files and follows links that any program of the user can change. With administrator rights, each
+    /// of them would get those rights as well.
+    /// </summary>
+    static int Refuse()
+    {
+        if (Environment.UserInteractive)
+        {
+            const string reason = "Stellwerk was started with administrator rights. Open it without them, for example from the Start menu. "
+                + "Windows asks for your approval when a change needs them.";
+            MessageBox.Show(reason, "Stellwerk", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        return Failed;
     }
 
     /// <summary>
@@ -42,6 +60,7 @@ public static class Program
                 return Finished;
             case [StopRequest.SetupSwitch]:
                 StopRequest.Register(Environment.ProcessPath!);
+                AfterStart.Renew(Environment.ProcessPath!);
                 return Finished;
             case [Removal.AskSwitch]:
                 return MayRemove() ? Finished : Failed;
@@ -61,7 +80,14 @@ public static class Program
 
     /// <summary>The installer has no window of ours to ask in, so this one stands alone, in front of the others.</summary>
     static bool MayRemove() =>
-        Removal.Question(Removal.RecordsOfEveryone()) is not { } question
+        QuestionBeforeRemoval() is not { } question
         || MessageBox.Show(question, "Stellwerk", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No,
             MessageBoxOptions.DefaultDesktopOnly) == MessageBoxResult.Yes;
+
+    /// <summary>Other users can put anything into their own records, and must not be able to keep Stellwerk on this PC with that.</summary>
+    static string? QuestionBeforeRemoval()
+    {
+        try { return Removal.Question(Removal.RecordsOfEveryone()); }
+        catch (Exception) { return Removal.QuestionWhenUnknown; }
+    }
 }

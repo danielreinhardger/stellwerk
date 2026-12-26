@@ -14,7 +14,7 @@ public static class StopRequest
 {
     public const string Switch = "--stop-now", SetupSwitch = "--setup";
     const string AnswersKey = @"SOFTWARE\Stellwerk\StopNow";        // only administrators can write here
-    const string Stopped = "stopped", Used = "used:", Failed = "failed:";
+    const string Stopped = "stopped", Used = "used", Failed = "failed:";
     const int MostNamesAtOnce = 20;
     static readonly TimeSpan BetweenLooks = TimeSpan.FromMilliseconds(150), Patience = TimeSpan.FromSeconds(30);
 
@@ -30,21 +30,26 @@ public static class StopRequest
     /// <param name="names">Separated by commas.</param>
     public static void Handle(string names)
     {
+        var known = names.Split(',').Distinct().Take(MostNamesAtOnce)
+            .Where(name => ServiceCatalog.Default.OnDemand.Any(r => r.Name == name)).ToList();
+        if (known.Count == 0) return;
+        var services = new OnDemandServices();
         using var answers = Registry.LocalMachine.CreateSubKey(AnswersKey);
-        foreach (var name in names.Split(',').Distinct().Take(MostNamesAtOnce))
-        {
-            if (ServiceCatalog.Default.OnDemand.All(r => r.Name != name)) continue;
-            answers.SetValue(name, FormattableString.Invariant($"{DateTime.UtcNow.Ticks}|{TryStop(name)}"));
-        }
+        foreach (var name in known)
+            answers.SetValue(name, FormattableString.Invariant($"{DateTime.UtcNow.Ticks}|{TryStop(services, name)}"));
     }
 
-    static string TryStop(string service)
+    /// <summary>Every user can read the answers, so they do not say whose program uses a service.</summary>
+    static string TryStop(OnDemandServices services, string name)
     {
-        try { return OnDemandServices.Stop(service) is { } user ? Used + user : Stopped; }
+        try { return services.Stop(name) is null ? Stopped : Used; }
         catch (Exception e) when (e is InvalidOperationException or Win32Exception) { return Failed + e.Message; }
     }
 
-    /// <summary>Per service null when it was stopped, otherwise the reason it still runs.</summary>
+    /// <summary>
+    /// Per service null when it was stopped, otherwise the reason it still runs. Services without an answer are left out: other users can
+    /// keep the task busy.
+    /// </summary>
     public static async Task<Dictionary<string, string?>> StopAsync(IReadOnlyCollection<string> services)
     {
         var asked = DateTime.UtcNow;
@@ -57,7 +62,6 @@ public static class StopRequest
             foreach (var service in services.Where(s => !done.ContainsKey(s)))
                 if (Outcome(answers?.GetValue(service) as string, asked) is { } outcome) done[service] = Explain(outcome);
         }
-        foreach (var service in services) done.TryAdd(service, "No answer from Windows. It may still be stopping.");
         return done;
     }
 
@@ -68,7 +72,7 @@ public static class StopRequest
 
     public static string? Explain(string outcome) =>
         outcome == Stopped ? null
-        : outcome.StartsWith(Used) ? $"In use by {outcome[Used.Length..]}."
+        : outcome == Used ? "Something uses it right now."
         : outcome.StartsWith(Failed) ? outcome[Failed.Length..]
         : outcome;
 }

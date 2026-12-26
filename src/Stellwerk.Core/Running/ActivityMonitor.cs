@@ -34,6 +34,9 @@ public sealed class ActivityMonitor
 
     public bool IsBusy(ProcessEntry process) => _seen.TryGetValue(process.Pid, out var seen) && _last - seen.LastBusy < Settle;
 
+    /// <summary>False for one that has only started since the last look, so nobody can say what it does.</summary>
+    public bool Knows(ProcessEntry process) => _seen.TryGetValue(process.Pid, out var seen) && seen.Process.Is(process);
+
     /// <summary>How often per second it ran for a moment.</summary>
     public double WakesOf(int pid) => _seen.GetValueOrDefault(pid)?.Wakes ?? 0;
 }

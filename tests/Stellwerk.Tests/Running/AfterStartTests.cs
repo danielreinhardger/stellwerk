@@ -95,9 +95,21 @@ public class AfterStartTests : TemporaryFolder
     public void The_helper_refuses_a_user_id_that_is_none()
     {
         var item = AfterStartOperation.Plan(on: true);
-        Assert.Equal(RegistryValues.Me, item.Data["user"]);
+        Assert.Equal(Account.Me, item.Data["user"]);
         item.Data["user"] = "x</UserId><RunLevel>HighestAvailable</RunLevel>";
         Assert.Throws<ArgumentException>(() => new AfterStartOperation().Apply(item, NoObserver.Progress(item)));
+    }
+
+    /// <summary>Otherwise a forged record would turn on what the history says it turned on, and the user wants to turn off.</summary>
+    [Theory]
+    [InlineData("on", "on")]
+    [InlineData("off", "off")]
+    [InlineData(null, "on")]
+    public void Undo_is_always_the_opposite(string? before, string after)
+    {
+        var item = AfterStartOperation.Plan(on: true);
+        (item.Before, item.After) = (before, after);
+        Assert.Throws<InvalidOperationException>(() => new AfterStartOperation().Undo(item, NoObserver.Progress(item)));
     }
 
     [Fact]

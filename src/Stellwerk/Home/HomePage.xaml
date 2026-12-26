@@ -98,7 +98,7 @@
                           Style="{StaticResource DetailsToggle}"
                           AutomationProperties.Name="{Binding Title, StringFormat=Details of {0}}"/>
           </Grid>
-          <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource DetailsCell}"/>
+          <ContentPresenter Content="{Binding}" Style="{StaticResource DetailsPlace}"/>
         </StackPanel>
       </Border>
       <DataTemplate.Triggers>

@@ -35,8 +35,11 @@ public sealed record ServiceCatalog(List<ServiceRule> Trim, List<KeepRule> Keep)
     public bool Knows(string service) =>
         RuleFor(service) is not null || Keep.Exists(k => k.Name.Equals(service, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Windows does not boot, sign in or stay protected without these.</summary>
-    public static bool IsCritical(string service) => Critical.Contains(service);
+    /// <summary>
+    /// Windows does not boot, sign in or stay protected without these. Per-user services run as Name_1a2b3c, once per user.
+    /// </summary>
+    public static bool IsCritical(string service) =>
+        Critical.Contains(service) || service.LastIndexOf('_') is > 0 and var end && Critical.Contains(service[..end]);
 
     static readonly HashSet<string> Critical = new(StringComparer.OrdinalIgnoreCase)
     {

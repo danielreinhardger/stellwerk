@@ -22,6 +22,11 @@ public abstract class Operation
         foreach (var item in items) item.Before = Read(item);
     }
 
+    /// <summary>
+    /// What an item is about, told from what it would really do. The text in an undo record is only a text, and any program can write one.
+    /// </summary>
+    public virtual string LabelOf(ChangeItem item) => item.Label;
+
     /// <summary>Throws when it did not work. The message is shown to the user.</summary>
     public abstract void Apply(ChangeItem item, StepProgress progress);
 

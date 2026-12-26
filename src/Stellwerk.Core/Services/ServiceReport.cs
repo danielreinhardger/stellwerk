@@ -36,14 +36,23 @@ public static class ServiceReport
         foreach (var service in ServiceController.GetServices())
         {
             var name = service.ServiceName;
-            if (ServiceCatalog.Default.Knows(name) || ServiceCatalog.IsCritical(name) || WindowsServices.IsProtected(name)) continue;
             if (WindowsServices.StartTypeOf(name) is not { } start || !StartType.IsAutomatic(start)) continue;
-            if (WindowsServices.FileOf(name) is not { } file) continue;
-            var company = ProgramFile.Read(file).Company;
-            if (company?.StartsWith("Microsoft", StringComparison.OrdinalIgnoreCase) == true) continue;
+            if (!IsOtherVendors(name, out var company)) continue;
             found.Add(new(name, service.DisplayName, start, service.Status == ServiceControllerStatus.Running, company));
         }
         return found;
+    }
+
+    /// <summary>Whether a service that is not on the list may be offered. The elevated helper asks this again.</summary>
+    /// <param name="company">Who made it, if its program says so.</param>
+    public static bool IsOtherVendors(string service, out string? company)
+    {
+        company = null;
+        if (ServiceCatalog.Default.Knows(service) || ServiceCatalog.IsCritical(service)) return false;
+        if (WindowsServices.IsProtected(service)) return false;
+        if (WindowsServices.FileOf(service) is not { } file) return false;
+        company = ProgramFile.Read(file).Company;
+        return company?.StartsWith("Microsoft", StringComparison.OrdinalIgnoreCase) != true;
     }
 
     /// <summary>Where to find a picture: the choice in the list, or the service's own program.</summary>

@@ -7,7 +7,8 @@ namespace Stellwerk.Tests.Running;
 
 public class ServiceUsersTests
 {
-    static User? UserOf(IdleRule rule, int servicePid = 0) => ServiceUsers.Of(new("s", rule, servicePid));
+    static User? UserOf(IdleRule rule, int servicePid = 0) =>
+        new ServiceUsers([rule]).Find([new("s", rule, servicePid)], ProcessTable.Read())["s"];
 
     [Fact]
     public void Sees_programs_and_loaded_client_dlls()
@@ -40,6 +41,32 @@ public class ServiceUsersTests
 
         Assert.Equal("a running virtual machine", With(host, worker)?.Name);
         Assert.Null(With(host));
+    }
+
+    /// <summary>Right before stopping a service, "cannot be seen" must not count as "does not use it".</summary>
+    [Fact]
+    public void A_program_that_hides_what_it_uses_counts_as_a_user()
+    {
+        const int service = 11;
+        var game = Sample.Process(21, 1, "game.exe");
+        var rule = new IdleRule(Modules: ["GameInput.dll"]);
+        string? Hidden(ProcessEntry program, string? path, params string[]? modules) =>
+            new ServiceUsers.Pass(new([program]), _ => modules?.ToHashSet(), _ => path).HiddenFrom(new("s", rule, service))?.Program;
+
+        Assert.Equal("game", Hidden(game, @"D:\Games\game.exe", modules: null));
+        Assert.Null(Hidden(game, @"D:\Games\game.exe", modules: []));       // it lets itself be looked at
+        Assert.Null(Hidden(game, Path.Combine(Environment.SystemDirectory, "winlogon.exe"), modules: null));
+        Assert.Null(Hidden(game, path: null, modules: null));               // has just ended
+        Assert.Null(Hidden(game with { Session = 0 }, @"D:\Games\game.exe", modules: null));
+        Assert.Null(Hidden(game with { Parent = service, Pid = service }, @"D:\Games\game.exe", modules: null));
+    }
+
+    [Fact]
+    public void Whoever_asks_with_the_rights_of_Windows_gets_the_plain_name()
+    {
+        using var ping = StartedProgram.Ping();
+        Assert.Equal("ping", ServiceUsers.NameOf(new("s", new(Processes: ["PING"]), 0)), ignoreCase: true);
+        Assert.Null(ServiceUsers.NameOf(new("s", new(Processes: ["no-such-program"]), 0)));
     }
 
     /// <summary>Small parts of Windows that hardly any program loads.</summary>

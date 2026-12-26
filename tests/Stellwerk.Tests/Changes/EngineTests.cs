@@ -1,4 +1,5 @@
 using Stellwerk.Core.Changes;
+using Stellwerk.Core.Pc;
 using Stellwerk.Tests.Support;
 
 namespace Stellwerk.Tests.Changes;
@@ -89,7 +90,7 @@ public class EngineTests : TemporaryFolder
     [Fact]
     public async Task Cancelled_approval_changes_nothing()
     {
-        if (Core.Changes.Engine.IsAdmin) return;        // then nobody is asked
+        if (Account.IsAdmin) return;        // then nobody is asked
         _operation.Protected.Add("a");
         var set = Set(("a", "2"), ("b", "2"));
         await Engine(new DecliningElevator()).ApplyAsync(set, NoObserver.Instance);
@@ -102,7 +103,7 @@ public class EngineTests : TemporaryFolder
     [Fact]
     public async Task One_approval_covers_the_steps_that_need_it_and_the_rest_runs_here()
     {
-        if (Core.Changes.Engine.IsAdmin) return;
+        if (Account.IsAdmin) return;
         _operation.State["c"] = "1";
         _operation.Protected.UnionWith(["b", "c"]);
         var elevator = new ApprovingElevator(_operation);

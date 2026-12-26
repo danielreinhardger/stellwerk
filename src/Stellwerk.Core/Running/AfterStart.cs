@@ -70,10 +70,34 @@ public sealed class AfterStart(Func<IReadOnlyList<RunningItem>> look,
     }
 
     /// <summary>There is one task per PC, so it can only be on for one user at a time.</summary>
-    public static bool IsOnFor(string userId) => TaskOf(userId).IsEnabledFor(userId);
+    public static bool IsOnFor(string userId) => TaskOf(userId).Owner == userId;
 
-    internal static void TurnOn(string program, string userId) => TaskOf(userId).Register(program);
-    internal static void TurnOff(string userId) => TaskOf(userId).Delete();
+    internal static void TurnOn(string program, string userId)
+    {
+        LeaveOthersAlone(userId);
+        TaskOf(userId).Register(program);
+    }
+
+    internal static void TurnOff(string userId)
+    {
+        LeaveOthersAlone(userId);
+        TaskOf(userId).Delete();
+    }
+
+    static void LeaveOthersAlone(string userId)
+    {
+        if (TaskOf(userId).Owner is { } owner && owner != userId)
+            throw new InvalidOperationException("Another user of this PC has this on, and it only works for one at a time.");
+    }
+
+    /// <summary>For a new version: puts the task there once more as it should be, if anybody uses it.</summary>
+    public static void Renew(string program)
+    {
+        if (TaskOf("").Owner is { } owner) TaskOf(owner).Register(program);
+    }
+
+    /// <summary>For the removal of the app, whoever uses it.</summary>
+    internal static void Remove() => TaskOf("").Delete();
     internal static string TaskXml(string program, string userId) => TaskOf(userId).Xml(program);
 
     /// <param name="userId">Who has to sign in, and with whose rights it runs.</param>

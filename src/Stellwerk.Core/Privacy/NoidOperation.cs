@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -19,6 +18,8 @@ public sealed partial class NoidOperation(GitHubRelease? release = null) : Opera
     const string Zip = "zip", Dns = "dns", Mode = "privacy", Session = "session", Start = "start", Result = "verify";
     const string Applying = "apply", Previewing = "preview", Verifying = "verify";
     const int Success = 0, SuccessAfterRestart = 10;
+    /// <summary>A script that cannot be opened leaves no code, and PowerShell would report that as success.</summary>
+    internal const string ExitWithItsCode = "if ($null -eq $LASTEXITCODE) { 'The script did not run.'; exit 97 }; exit $LASTEXITCODE";
 
     /// <summary>Program Files, because scripts that run elevated must not sit where a normal program can edit them.</summary>
     static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Stellwerk", "noid-privacy");
@@ -28,19 +29,18 @@ public sealed partial class NoidOperation(GitHubRelease? release = null) : Opera
     /// <param name="zip">Where the release was saved. Its content is checked again before anything of it runs.</param>
     public static ChangeItem Plan(NoidMode mode, NoidChoices choices, string zip)
     {
-        var modules = string.Join(", ", choices.Modules);
-        var (after, label) = mode switch
+        var after = mode switch
         {
-            NoidMode.Apply => (Applying, "noid-privacy: " + modules),
-            NoidMode.Preview => (Previewing, "Preview only: " + modules),
-            _ => (Verifying, "Check current protection"),
+            NoidMode.Apply => Applying,
+            NoidMode.Preview => Previewing,
+            _ => Verifying,
         };
         return new()
         {
             Op = Id,
             Target = string.Join(",", choices.Modules),
             After = after,
-            Label = label,
+            Label = LabelOf(after, choices.Modules),
             Data =
             {
                 [Zip] = zip,
@@ -57,8 +57,16 @@ public sealed partial class NoidOperation(GitHubRelease? release = null) : Opera
     public override bool NeedsAdmin(ChangeItem item) => true;
     /// <summary>Not readable: the backup of noid-privacy is the record.</summary>
     public override string? Read(ChangeItem item) => null;
+    public override string LabelOf(ChangeItem item) => LabelOf(item.After, item.Target.Split(','));
 
-    /// <summary>The backup is only known at the end of a run, so the time has to do when the run is interrupted.</summary>
+    static string LabelOf(string? after, IEnumerable<string> modules) => after switch
+    {
+        Applying => "noid-privacy: " + string.Join(", ", modules),
+        Previewing => "Preview only: " + string.Join(", ", modules),
+        _ => "Check current protection",
+    };
+
+    /// <summary>The time names the run, also when it is interrupted before its backup is known (<see cref="NoidRuns"/>).</summary>
     public override void Prepare(IReadOnlyList<ChangeItem> items)
     {
         foreach (var item in items) item.Data[Start] = DateTime.UtcNow.ToString("O");
@@ -88,9 +96,11 @@ public sealed partial class NoidOperation(GitHubRelease? release = null) : Opera
         var dryRun = item.After == Previewing ? " -DryRun" : "";
 
         var before = Noid.SessionsOf(home);
-        var result = PowerShell($"& {Quote(script)} -Modules @({modules}){dryRun}; exit $LASTEXITCODE", home, progress, environment);
+        var run = item.After == Applying ? Runs.Begin(item.Data[Start], Account.SignedIn, item.Target, before) : null;
+        var result = PowerShell($"& {Quote(script)} -Modules @({modules}){dryRun}; {ExitWithItsCode}", home, progress, environment);
         var backup = Noid.SessionsOf(home).Except(before).ToList() is [var single] ? single : null;
         if (backup is not null) item.Data[Session] = backup;
+        if (run is not null) Runs.Finish(item.Data[Start], run, backup);
         item.Message = Judge(result, item.After == Previewing, hasBackup: backup is not null);
     }
 
@@ -123,39 +133,46 @@ public sealed partial class NoidOperation(GitHubRelease? release = null) : Opera
 
     public override void Undo(ChangeItem item, StepProgress progress)
     {
-        if (BackupOf(item) is not { } backup) throw new InvalidOperationException("noid-privacy has no backup of this run.");
+        if (item.After != Applying || BackupOf(item) is not { } backup)
+            throw new InvalidOperationException("noid-privacy has no backup of this run.");
         var home = Path.GetDirectoryName(Path.GetDirectoryName(backup)!)!;
-        var command = $"& {Quote(Path.Combine(home, Noid.ScriptName))} -RestoreSessionPath {Quote(backup)}; exit $LASTEXITCODE";
+        var command = $"& {Quote(Path.Combine(home, Noid.ScriptName))} -RestoreSessionPath {Quote(backup)}; {ExitWithItsCode}";
         var result = PowerShell(command, home, progress);
         if (result.ExitCode is Success or SuccessAfterRestart) return;
         throw new InvalidOperationException($"noid-privacy could not restore everything (code {result.ExitCode}). See the log above.");
     }
 
-    /// <summary>The backup of a run, if it exists and really sits where Stellwerk's own copy keeps them.</summary>
+    static NoidRuns Runs => new(Path.Combine(Root, "runs"));
+
+    /// <summary>The backup of a run, if it exists, belongs to it and really sits where Stellwerk's own copy keeps them.</summary>
     static string? BackupOf(ChangeItem item)
     {
-        if (item.Data.GetValueOrDefault(Session) is not { } folder) return BackupOfInterrupted(item);
-        var isOwn = Path.GetFullPath(folder).StartsWith(Root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
-        return isOwn && Directory.Exists(folder) ? folder : null;
+        if (!Directory.Exists(Root)) return null;
+        var noted = item.Data.GetValueOrDefault(Session) is { } session ? Path.GetFullPath(session) : null;
+        List<string> all = [.. Directory.GetDirectories(Root).Select(ScriptIn).OfType<string>()
+            .SelectMany(script => Noid.SessionsOf(Path.GetDirectoryName(script)!))];
+        var backup = Runs.BackupOf(item.Data.GetValueOrDefault(Start), Account.SignedIn, item.Target, noted, all);
+        return backup is not null && IsBackup(backup, Root) ? backup : null;
     }
 
-    static string? BackupOfInterrupted(ChangeItem item)
-    {
-        var isKnown = DateTime.TryParse(item.Data.GetValueOrDefault(Start), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind,
-            out var start);
-        if (!isKnown || !Directory.Exists(Root)) return null;
-        var scripts = Directory.GetDirectories(Root).Select(ScriptIn).OfType<string>();
-        return Noid.BackupSince(start, scripts.Select(script => Path.GetDirectoryName(script)!));
-    }
+    /// <summary>The path becomes part of a command, so it may only have the characters that noid-privacy uses for its folders.</summary>
+    internal static bool IsBackup(string folder, string root) =>
+        folder.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+        && BackupFolder().IsMatch(folder[(root.Length + 1)..]);
 
     /// <summary>Unpacks the release unless it is there already. Returns the path of its script.</summary>
     string Install(ChangeItem item)
     {
         var folder = Path.Combine(Root, _release.Tag);
-        if (ScriptIn(folder) is { } installed) return installed;
+        if (ScriptIn(folder) is { } installed)
+        {
+            ProtectedFolder.Create(Root);       // version 0.1 left it open to everyone
+            return installed;
+        }
 
-        var content = File.ReadAllBytes(item.Data[Zip]);       // checked and unpacked from the same bytes
+        var content = File.ReadAllBytes(LocalPath.Require(item.Data[Zip]));       // checked and unpacked from the same bytes
         if (!_release.Matches(content)) throw new InvalidOperationException("The noid-privacy download does not match its checksum.");
+        ProtectedFolder.Create(Root);
         using var archive = new ZipArchive(new MemoryStream(content));
         // Unpacked next to the target and then renamed, so an interrupted run never leaves half a tool behind.
         var part = folder + ".part";
@@ -170,15 +187,17 @@ public sealed partial class NoidOperation(GitHubRelease? release = null) : Opera
         : null;
 
     /// <summary>
-    /// PowerShell looks into the user's Documents first, where any program could put a module for these scripts to load. That can only be
-    /// changed from the inside, and then also holds for what the scripts start.
+    /// PowerShell looks into the user's Documents first, where any program could put a module for these scripts to load. It adds that
+    /// folder by itself, so this can only be changed from the inside, and then also holds for what the scripts start.
     /// </summary>
     static string ProtectedModules => Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\Modules") + ";"
         + Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"WindowsPowerShell\Modules");
 
     static ToolResult PowerShell(string command, string home, StepProgress progress,
-        IReadOnlyDictionary<string, string>? environment = null)
+        IReadOnlyDictionary<string, string>? extra = null)
     {
+        var environment = CleanEnvironment.Variables();
+        foreach (var (name, value) in extra ?? new Dictionary<string, string>()) environment[name] = value;
         var program = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
         string[] arguments =
         [
@@ -191,8 +210,12 @@ public sealed partial class NoidOperation(GitHubRelease? release = null) : Opera
         });
     }
 
-    static string Quote(string text) => "'" + text.Replace("'", "''") + "'";
+    /// <summary>For PowerShell, a text also ends at the curly and low forms of the single quote.</summary>
+    internal static string Quote(string text) => "'" + QuoteMark().Replace(text, "$0$0") + "'";
 
+    [GeneratedRegex("['\u2018-\u201B]")] private static partial Regex QuoteMark();
+    [GeneratedRegex(@"^([A-Za-z0-9._-]+\\)+Backups\\Session_[A-Za-z0-9._-]+\z", RegexOptions.CultureInvariant)]
+    private static partial Regex BackupFolder();
     [GeneratedRegex("NOID_RESULT_JSON=(.+)")] private static partial Regex ResultLine();
     [GeneratedRegex("NOID_VERIFY_JSON=(.+)")] private static partial Regex VerifyLine();
 }

@@ -30,8 +30,9 @@
       </InstallUISequence>
     </UI>
     <SetProperty Id="GetDotNet" Value="[System64Folder]cmd.exe" Before="AppSearch" Sequence="ui" />
-    <!-- Windows looks for .NET only once per run, so the setup has to start again to see it. -->
+    <!-- Windows looks for .NET only once per run, so the setup has to start again to see it. Both programs with their full path,
+         because Windows would first look for them in the folder of the download. -->
     <CustomAction Id="GetDotNet" Property="GetDotNet" Return="asyncNoWait"
-                  ExeCommand="/s /c &quot;(winget install --exact --id Microsoft.DotNet.DesktopRuntime.11 --source winget || pause) &amp; start &quot;&quot; msiexec /i &quot;[OriginalDatabase]&quot;&quot;" />
+                  ExeCommand="/d /s /c &quot;(&quot;[LocalAppDataFolder]Microsoft\WindowsApps\winget.exe&quot; install --exact --id Microsoft.DotNet.DesktopRuntime.11 --source winget || pause) &amp; start &quot;&quot; &quot;[System64Folder]msiexec.exe&quot; /i &quot;[OriginalDatabase]&quot;&quot;" />
   </Fragment>
 </Wix>

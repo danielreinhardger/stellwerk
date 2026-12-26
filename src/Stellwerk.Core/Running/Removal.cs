@@ -1,6 +1,7 @@
 using Microsoft.Win32;
 using Stellwerk.Core.Changes;
 using Stellwerk.Core.Common;
+using Stellwerk.Core.Pc;
 
 namespace Stellwerk.Core.Running;
 
@@ -8,12 +9,14 @@ namespace Stellwerk.Core.Running;
 public static class Removal
 {
     public const string Switch = "--remove", AskSwitch = "--ask-remove";
+    /// <summary>Hundreds of times what anyone has. Other users could fill theirs until the memory of this PC runs out.</summary>
+    const long MostPerUser = 8 << 20;
     const string Notes = @"SOFTWARE\Stellwerk", Profiles = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList";
 
     /// <summary>Removes the tasks and what the parts with administrator rights wrote. Runs with administrator rights.</summary>
     public static void Run()
     {
-        AfterStart.TurnOff(userId: "");
+        AfterStart.Remove();
         AutoStop.TurnOff();
         StopRequest.Unregister();
         Registry.LocalMachine.DeleteSubKeyTree(Notes, throwOnMissingSubKey: false);
@@ -32,7 +35,9 @@ public static class Removal
         foreach (var user in profiles?.GetSubKeyNames() ?? [])
         {
             using var profile = profiles!.OpenSubKey(user);
-            if (profile?.GetValue("ProfileImagePath") is string home) yield return DataFolder.Of(home);
+            // Someone else's folder could be a link to another PC, and looking there would sign in as whoever removes this.
+            if (profile?.GetValue("ProfileImagePath") is string home && DataFolder.Of(home) is var data
+                && !LocalPath.HasLinkBelow(home, data.Journal)) yield return data;
         }
     }
 
@@ -43,6 +48,11 @@ public static class Removal
         {
             try
             {
+                if (SizeOf(journal) > MostPerUser)
+                {
+                    unreadable.Add(journal);
+                    continue;
+                }
                 var history = new Journal(journal).Read();
                 sets.AddRange(history.Sets);
                 unreadable.AddRange(history.Unreadable);
@@ -51,6 +61,13 @@ public static class Removal
         }
         return new(sets, unreadable);
     }
+
+    static long SizeOf(string folder) =>
+        Directory.Exists(folder) ? new DirectoryInfo(folder).EnumerateFiles().Sum(file => file.Length) : 0;
+
+    /// <summary>What to ask when the records could not be looked at. An error must not count as an answer.</summary>
+    public const string QuestionWhenUnknown = "Stellwerk could not find out whether changes are still in force, and only Stellwerk can "
+        + "undo them. Open Stellwerk and look under History.\n\nRemove Stellwerk anyway?";
 
     /// <summary>
     /// What to ask before the app goes away, or null when nothing is left to undo. A damaged record counts, because nobody knows.

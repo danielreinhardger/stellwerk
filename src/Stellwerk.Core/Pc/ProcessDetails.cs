@@ -49,8 +49,8 @@ public static unsafe class ProcessDetails
         if (!Copy(process, basic.EnvironmentBlock + ParametersInEnvironmentBlock, &parameters, sizeof(nint))) return null;
         if (!Copy(process, parameters + FolderInParameters, &folder, sizeof(UnicodeString)) || folder.Bytes == 0) return null;
 
-        var text = new char[folder.Bytes / sizeof(char)];
-        fixed (char* at = text) if (!Copy(process, (nint)folder.Characters, at, folder.Bytes)) return null;
+        var text = new char[folder.Bytes / sizeof(char)];       // the other program decides about the number, so it can be odd
+        fixed (char* at = text) if (!Copy(process, (nint)folder.Characters, at, text.Length * sizeof(char))) return null;
         var path = new string(text);
         return path.Length > @"C:\".Length ? path.TrimEnd('\\') : path;
     }

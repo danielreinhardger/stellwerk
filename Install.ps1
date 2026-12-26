@@ -14,10 +14,11 @@
 #>
 param([switch]$Uninstall, [switch]$Force, [switch]$Elevated, [string]$From, [string]$Sum)
 $ErrorActionPreference = 'Stop'
-$root = "$env:ProgramFiles\Stellwerk"
+# Asked from Windows and not from the variables: any program of yours can set those, also for the part with administrator rights.
+$root = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'Stellwerk'
 $app = "$root\app"
 $log = "$root\install.log"      # the part with administrator rights has no visible window
-$link = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Stellwerk.lnk"
+$link = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Stellwerk.lnk'
 
 # One checksum for a whole folder: what is in it and what it is called.
 function Get-Sum($folder) {
@@ -35,7 +36,16 @@ if (-not $Elevated) {
     if ($entries | Where-Object { $_.DisplayName -eq 'Stellwerk' -and $_.WindowsInstaller }) {
         throw 'Stellwerk was installed with Stellwerk.msi. Remove it under Settings > Apps first.'
     }
-    function Quote($text) { "'" + $text.Replace("'", "''") + "'" }
+    # PowerShell reads these before a script can do anything about it, so there must be none when it gets administrator rights.
+    $loads = '^(COR|CORECLR|DOTNET|COMPlus)_(.*PROFIL.*|STARTUP_HOOKS|ADDITIONAL_DEPS|SHARED_STORE|GCName|GCPath)$'
+    if ($variable = (Get-Item HKCU:\Environment).Property -match $loads | Select-Object -First 1) {
+        throw "Your user variable $variable makes programs load a foreign file, with administrator rights as well. Remove it first."
+    }
+    $shell = (Get-Process -Id $PID).Path
+    if (-not $shell.StartsWith([Environment]::GetFolderPath('ProgramFiles') + '\')) {
+        throw "This PowerShell is in $shell, where any program can change it. Use one that is installed in Program Files."
+    }
+    function Quote($text) { "'" + ($text -replace "['\u2018-\u201B]", '$0$0') + "'" }
     if ($Uninstall) {
         $active = @(Get-ChildItem "$env:LOCALAPPDATA\Stellwerk\journal" -Filter *.json -ErrorAction Ignore | Where-Object {
             try { $record = Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json } catch { return $true }      # damaged, so nobody knows
@@ -55,10 +65,11 @@ if (-not $Elevated) {
         $step = "-From $(Quote $dist) -Sum $(Get-Sum $dist)"
     }
     # The checksums travel on the command line that you approve, so nobody can swap this script or the files while you read the prompt.
-    $code = "`$b = [IO.File]::ReadAllBytes($(Quote $PSCommandPath)); " +
+    $code = "`$env:PSModulePath = `$PSHOME + '\Modules'; " +      # not the modules in your Documents
+        "`$b = [IO.File]::ReadAllBytes($(Quote $PSCommandPath)); " +
         "if ([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData(`$b)) -ne '$((Get-FileHash -LiteralPath $PSCommandPath).Hash)') { exit 3 }; " +
         "& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString(`$b))) -Elevated $step"
-    $p = Start-Process (Get-Process -Id $PID).Path -Verb RunAs -Wait -PassThru -WindowStyle Hidden `
+    $p = Start-Process $shell -Verb RunAs -Wait -PassThru -WindowStyle Hidden `
         -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', "`"$code`""
     $notes = if (Test-Path $log) { Get-Content $log -Raw }
     if ($p.ExitCode) { throw "This did not work (code $($p.ExitCode)). $notes" }
@@ -73,33 +84,37 @@ try {
     if (Test-Path $log) { Remove-Item $log -Force }
     $tasks = 'Stellwerk - stop idle services', 'Stellwerk - stop on request', 'Stellwerk - close after start'
     # schtasks, because the ScheduledTasks cmdlets fail in an elevated PowerShell from the Store.
-    foreach ($t in $tasks) { schtasks.exe /End /TN $t 2>&1 | Out-Null }
-    # Move the old copy aside first: that fails as a whole if a file is in use, instead of leaving half an app.
-    $old = "$app.old"
-    if (Test-Path $old) { Remove-Item $old -Recurse -Force }
+    $schtasks = Join-Path ([Environment]::SystemDirectory) 'schtasks.exe'
+    foreach ($t in $tasks) { & $schtasks /End /TN $t 2>&1 | Out-Null }
+    # Leftovers of an earlier run. Whatever someone holds open stays until next time.
+    Get-ChildItem $root -Directory -ErrorAction Ignore | Where-Object Name -Match '^app\.(old|new)' | Remove-Item -Recurse -Force -ErrorAction Ignore
+    $id = [guid]::NewGuid().ToString('N')
+    $old = "$app.old-$id"; $new = "$app.new-$id"
+    if (-not $Uninstall) {
+        New-Item $root -ItemType Directory -Force | Out-Null
+        Copy-Item -LiteralPath $From $new -Recurse -Force
+        # Checked where nobody else can write, so what was checked is what will run.
+        if ((Get-Sum $new) -ne $Sum) { throw 'The files were changed after the build, so nothing was installed.' }
+    }
+    # Move the old copy aside: that fails as a whole if a file is in use, instead of leaving half an app.
     for ($n = 1; Test-Path $app; $n++) {
         try { Move-Item $app $old } catch { if ($n -ge 10) { throw }; Start-Sleep 1 }      # a virus scan can hold a file for a moment
     }
     if ($Uninstall) {
-        foreach ($t in $tasks) { schtasks.exe /Delete /TN $t /F 2>&1 | Out-Null }
+        foreach ($t in $tasks) { & $schtasks /Delete /TN $t /F 2>&1 | Out-Null }
         Remove-Item 'HKLM:\SOFTWARE\Stellwerk' -Recurse -ErrorAction SilentlyContinue
         foreach ($leftover in $link, "$root\answers") { if (Test-Path $leftover) { Remove-Item $leftover -Recurse -Force } }
     }
     else {
-        try {
-            New-Item $root -ItemType Directory -Force | Out-Null
-            Copy-Item -LiteralPath $From $app -Recurse -Force
-            # Checked where nobody else can write, so what was checked is what will run.
-            if ((Get-Sum $app) -ne $Sum) { throw 'The files were changed after the build, so nothing was installed.' }
-        }
-        catch { if (Test-Path $app) { Remove-Item $app -Recurse -Force }; if (Test-Path $old) { Move-Item $old $app }; throw }
+        try { Move-Item $new $app }
+        catch { if (Test-Path $old) { Move-Item $old $app }; throw }
         # Lets the Stop buttons work without an approval prompt each time. It only stops listed services that nothing uses.
         $setup = Start-Process "$app\Stellwerk.exe" -ArgumentList '--setup' -Wait -PassThru
         if ($setup.ExitCode) { 'The task for stopping without a prompt could not be created. Stellwerk will ask for approval instead.' | Set-Content $log }
         $s = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
         $s.TargetPath = "$app\Stellwerk.exe"; $s.Description = 'Reversible tuning for Windows 11'; $s.Save()
     }
-    if (Test-Path $old) { Remove-Item $old -Recurse -Force }
+    if (Test-Path $old) { Remove-Item $old -Recurse -Force -ErrorAction Ignore }
     exit 0
 }
 catch {

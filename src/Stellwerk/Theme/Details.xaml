@@ -73,9 +73,9 @@
     </Grid>
   </DataTemplate>
 
-  <!-- What an entry tells about itself below its card. Entries without details show nothing, hence the fallback. -->
+  <!-- What an entry tells about itself below its card. -->
   <DataTemplate x:Key="DetailsCell">
-    <StackPanel Cursor="Arrow" Visibility="{Binding Details.IsOpen, Converter={StaticResource Show}, FallbackValue=Collapsed}">
+    <StackPanel Cursor="Arrow">
       <Border Height="1" Margin="0,12,0,12" Background="{DynamicResource DividerStrokeColorDefaultBrush}"/>
       <StackPanel Orientation="Horizontal" Visibility="{Binding Details.Facts, Converter={StaticResource Hide}}">
         <Control Style="{StaticResource Ring}"/>
@@ -87,4 +87,13 @@
                     AutomationProperties.Name="Details"/>
     </StackPanel>
   </DataTemplate>
+
+  <!-- Its place in the card. Hidden as a whole, so that the details are only made when someone opens them. A ContentPresenter has no
+       DataContext before it is shown, so this asks its content. Entries without details show nothing, hence the fallback. -->
+  <Style x:Key="DetailsPlace" TargetType="ContentPresenter">
+    <Setter Property="ContentTemplate" Value="{StaticResource DetailsCell}"/>
+    <Setter Property="Visibility"
+            Value="{Binding Content.Details.IsOpen, RelativeSource={RelativeSource Self}, Converter={StaticResource Show},
+                            FallbackValue=Collapsed}"/>
+  </Style>
 </ResourceDictionary>

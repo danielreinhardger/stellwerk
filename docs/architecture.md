@@ -71,11 +71,17 @@ page    -> ListSource.Plan(rows)      change items, made by the operation they b
 - An `Operation` is one kind of change. A new kind means one new class and one line in `Operations.All`.
 - The plan is a file. The SHA-256 of what was written travels on the command line, so nobody can swap the plan between approval and
   execution.
-- The helper writes its log and result to `C:\Program Files\Stellwerk\answers`. A file that is written with administrator rights must not be
-  in a folder where a normal program could put a link to somewhere else.
+- The helper writes its log and result to a folder of its own in `C:\Program Files\Stellwerk\answers`, which other users cannot open
+  (`ProtectedFolder`): holding a file open is enough to stop whoever wants to read or delete it. A file that is written with administrator
+  rights must not be in a folder where a normal program could put a link to somewhere else.
 - The helper trusts neither plan nor undo record, because any program of the user can write both. It never touches a service that Windows
-  needs, no driver, only disables services from the list, only writes registry values that `settings.json` names, only runs the
+  needs, no driver, only disables services from the list, only sets registry values as `settings.json` has them, only runs the
   noid-privacy release that is written down in the source, and refuses steps that need no administrator rights.
+- The user's environment variables are not trusted either. What the helper starts gets `CleanEnvironment`, and before the window asks for
+  approval, it looks for variables that make .NET load a file. Paths from a plan have to be on this PC (`LocalPath`), and settings have to
+  belong to the user in front of the screen (`Account`).
+- The window refuses to open with administrator rights. It starts winget, opens programs again and follows links, all of which any program
+  of the user can replace.
 - Undo records belong to one user and are in that user's profile, where other users of the PC cannot plant any.
 - Any user may start the task for "stop on request" with any argument. So the program ends when it gets arguments it does not expect, and
   never falls back to opening the window, which would then run as SYSTEM.

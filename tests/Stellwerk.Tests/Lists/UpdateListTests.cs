@@ -34,7 +34,7 @@ public class UpdateListTests
         var row = List.RowOf(Upgrade("3.1"), program: null);
         Assert.Equal(("Programs", "3.1 → 3.2", "Contoso.Editor", true), (row.Group.Name, row.State, row.Detail, row.IsRecommended));
         var known = new DesktopProgram("Editor", "Contoso", Icon: null, Folder: null, Bytes: 0, Installed: null);
-        Assert.Equal("Contoso", List.RowOf(Upgrade("3.1"), known).Detail);
+        Assert.Equal("Contoso  ·  Contoso.Editor", List.RowOf(Upgrade("3.1"), known).Detail);
     }
 
     [Theory]
@@ -44,7 +44,7 @@ public class UpdateListTests
     {
         var row = List.RowOf(Upgrade(version), program: null);
         Assert.Equal((true, false), (row.CanSelect, row.IsRecommended));
-        Assert.Equal("The installed version is unknown, so this cannot be undone.", row.Detail);
+        Assert.EndsWith("  ·  The installed version is unknown, so this cannot be undone.", row.Detail);
     }
 
     [Fact]

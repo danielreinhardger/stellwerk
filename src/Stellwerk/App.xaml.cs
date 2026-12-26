@@ -35,6 +35,7 @@ public partial class App : Application
         MainWindow = new MainWindow(shell);
         navigation.Go(PageId.Home);
         MainWindow.Show();
+        Tidying.Follow(Dispatcher);
         if (e.Args is [Screenshots.Switch, var folder, .. var look]) _ = TakeScreenshotsAsync(MainWindow, shell, folder, look);
     }
 

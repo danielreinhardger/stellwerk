@@ -1,6 +1,7 @@
 using System.Xml.Linq;
 using Stellwerk.Core;
 using Stellwerk.Core.Changes;
+using Stellwerk.Core.Pc;
 using Stellwerk.Core.Running;
 using Stellwerk.Tests.Support;
 
@@ -31,6 +32,25 @@ public class ScheduledTaskTests
         Assert.Equal(("", "Queue"), (Element(xml, "Triggers"), Element(xml, "MultipleInstancesPolicy")));
         Assert.DoesNotContain("Trigger>", xml);
     }
+
+    /// <summary>There is only one task for closing after each start, so it must be clear whose it is before it is replaced.</summary>
+    [Fact]
+    public void A_task_knows_whom_it_runs_for()
+    {
+        const string me = "S-1-5-21-1-2-3-1001";
+        Assert.Equal(me, ScheduledTask.OwnerIn(AfterStart.TaskXml(Installed, me)));
+        Assert.Equal("S-1-5-18", ScheduledTask.OwnerIn(AutoStop.TaskXml(Installed)));
+        Assert.False(AfterStart.IsOnFor(me));
+    }
+
+    /// <summary>Another user could add a task of that name, and Stellwerk would believe that this user has it on.</summary>
+    [Theory]
+    [InlineData("O:BA", true)]
+    [InlineData("O:SYG:SY", true)]
+    [InlineData("O:S-1-5-21-1-2-3-1001", false)]
+    [InlineData("O:BU", false)]
+    public void Only_tasks_from_an_administrator_count(string owner, bool counts) =>
+        Assert.Equal(counts, ScheduledTask.IsFromAdministrator(owner));
 
     [Theory]
     [InlineData(@"C:\Users\Public\s.exe")]
