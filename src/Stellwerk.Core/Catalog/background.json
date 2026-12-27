@@ -1,6 +1,7 @@
 [
   { "process": "CrossDeviceResume", "name": "Resume from phone", "what": "Offers to continue on this PC what you started on a linked phone or in OneDrive.", "back": "Comes back when you sign in again.", "usedWith": ["PhoneExperienceHost"], "glyph": "E8EA" },
   { "process": "nvsphelper64", "name": "NVIDIA ShadowPlay helper", "what": "Records games for the NVIDIA overlay. The statistics work without it.", "back": "Comes back with the next start of Windows.", "standalone": true, "ask": true, "glyph": "E7FC" },
+  { "process": "TabTip", "name": "Touch keyboard", "what": "For typing and writing on a touch screen, which this PC does not have.", "back": "Comes back when you sign in again.", "forTouch": true, "glyph": "E765" },
   { "process": "vctip", "picture": "%ProgramFiles(x86)%\\Microsoft Visual Studio\\Installer\\setup.exe", "name": "Visual C++ telemetry", "what": "Sends usage data after a C++ build.", "back": "Comes back with the next C++ build.", "glyph": "E9D9" },
   { "process": "VBCSCompiler", "picture": "%ProgramFiles%\\dotnet\\dotnet.exe", "name": "C# compiler server", "what": "Stays loaded after a build to speed up the next one.", "usedWith": ["devenv"], "back": "Comes back with the next build.", "glyph": "E943" },
   { "process": "MSBuild", "picture": "%ProgramFiles%\\dotnet\\dotnet.exe", "name": "MSBuild worker", "what": "Waits for the next build.", "back": "Comes back with the next build.", "leftover": true, "commandLine": "nodemode", "glyph": "E943" },

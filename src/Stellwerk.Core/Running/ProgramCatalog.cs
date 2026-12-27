@@ -13,9 +13,10 @@ namespace Stellwerk.Core.Running;
 /// <param name="App">Something people open themselves, so they may want to start it again.</param>
 /// <param name="Ask">Someone may have started it on purpose, so it is never stopped along with others without a question.</param>
 /// <param name="Standalone">Counts for itself and not for the service or program that started it.</param>
+/// <param name="ForTouch">Only meant on a PC without a touch screen or a pen. With one, people need it.</param>
 public sealed record ProgramRule(string Process, string Name, string What, string Back, string? Quit = null, bool Leftover = false,
     string? CommandLine = null, string? Glyph = null, string[]? UsedWith = null, string? Picture = null, bool App = false,
-    bool Standalone = false, bool Ask = false)
+    bool Standalone = false, bool Ask = false, bool ForTouch = false)
 {
     public bool IsFor(ProcessEntry process) => process.Is(Process);
 

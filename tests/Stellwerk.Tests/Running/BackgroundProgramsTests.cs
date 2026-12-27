@@ -18,6 +18,7 @@ public class BackgroundProgramsTests
     static readonly ProgramRule Helper = new("helper", "Known helper", "Helps.", "Later.", UsedWith: ["viewer", "editor"]);
     static readonly ProgramRule Worker = new("worker", "Left-over worker", "Waits.", "Later.", Leftover: true);
     static readonly ProgramRule Server = new("python", "Known server", "Serves.", "Later.", CommandLine: "mcp");
+    static readonly ProgramRule Keyboard = new("keyboard", "Known keyboard", "Types.", "Later.", ForTouch: true);
     static readonly ProgramRule Recorder = new("recorder", "Known recorder", "Records.", "Later.", Standalone: true);
 
     readonly FakeFacts _facts = new();
@@ -27,7 +28,8 @@ public class BackgroundProgramsTests
     List<RunningItem> Find(params ProcessEntry[] others) => FindIn([Explorer, Me, .. others]);
 
     List<RunningItem> FindIn(IEnumerable<ProcessEntry> processes) =>
-        new BackgroundPrograms(_facts, _activity, [Tool, Helper, Worker, Server, Recorder]).Find(new(processes), _services, _withWindow);
+        new BackgroundPrograms(_facts, _activity, [Tool, Helper, Worker, Server, Recorder, Keyboard])
+            .Find(new(processes), _services, _withWindow);
 
     static ProcessEntry Running(string name, int pid = Program, int parent = Shell, double minutesOld = 60) =>
         Sample.Process(pid, parent, name, minutesOld);
@@ -53,6 +55,7 @@ public class BackgroundProgramsTests
         public string? PathOf(ProcessEntry process) => Paths.GetValueOrDefault(process.Pid, Folder + process.Name);
         public string? CommandLineOf(ProcessEntry process) => CommandLines.GetValueOrDefault(process.Pid);
         public string OriginOf(string path) => "Origin of " + path;
+        public bool HasTouch { get; set; }
     }
 
     [Fact]
@@ -68,6 +71,18 @@ public class BackgroundProgramsTests
         Assert.Equal([tool, child], item.Processes);
         Assert.Equal((42, tool.Created), (item.Memory, item.Since));
         Assert.False(item.IsService);
+    }
+
+    /// <summary>It is a part of Windows, so it is not even listed where people may need it.</summary>
+    [Fact]
+    public void The_touch_keyboard_is_only_offered_without_a_touch_screen()
+    {
+        var keyboard = Running("keyboard.exe");
+        _facts.Paths[Program] = Environment.ExpandEnvironmentVariables(@"%CommonProgramFiles%\microsoft shared\ink\keyboard.exe");
+        var item = Assert.Single(Find(keyboard));
+        Assert.Equal((RunState.Idle, Keyboard), (item.State, item.Rule));
+        _facts.HasTouch = true;
+        Assert.Empty(Find(keyboard));
     }
 
     [Fact]

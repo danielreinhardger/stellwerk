@@ -63,7 +63,7 @@ public sealed class BackgroundPrograms(IProgramFacts facts, ActivityMonitor acti
 
     bool Applies(ProgramRule rule, ProcessEntry process, ProcessTable table)
     {
-        if (!rule.IsFor(process)) return false;
+        if (!rule.IsFor(process) || rule.ForTouch && facts.HasTouch) return false;
         if (rule.Leftover && table.ParentOf(process) is not null) return false;
         return rule.CommandLine is null || rule.Fits(facts.CommandLineOf(process));
     }

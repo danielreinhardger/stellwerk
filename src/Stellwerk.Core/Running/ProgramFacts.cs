@@ -11,6 +11,8 @@ public interface IProgramFacts
     string? CommandLineOf(ProcessEntry process);
     /// <summary>Where a program comes from, so the user can recognise it.</summary>
     string OriginOf(string path);
+    /// <summary>Whether this PC has a touch screen or a pen.</summary>
+    bool HasTouch { get; }
 }
 
 /// <summary>Asks once per process, because none of this changes while it runs.</summary>
@@ -23,6 +25,7 @@ public sealed class ProgramFacts : IProgramFacts
 
     public string? PathOf(ProcessEntry process) => About(process).Path.Value;
     public string? CommandLineOf(ProcessEntry process) => About(process).CommandLine.Value;
+    public bool HasTouch => TouchInput.IsThere;     // a screen can be plugged in at any time
 
     /// <summary>Drops what is known about processes that have ended.</summary>
     public void Forget(ProcessTable running)
