@@ -105,22 +105,32 @@ public sealed partial class NoidOperation(GitHubRelease? release = null) : Opera
     }
 
     /// <summary>What to tell about a run, or null when there is nothing to add. Throws when nothing was done.</summary>
-    static string? Judge(ToolResult result, bool isPreview, bool hasBackup)
+    internal static string? Judge(ToolResult result, bool isPreview, bool hasBackup)
     {
         if (result.ExitCode is Success or SuccessAfterRestart)
             return isPreview ? "Preview finished. Nothing was changed."
                 : result.ExitCode == SuccessAfterRestart ? "Restart Windows to finish."
                 : null;
 
-        var status = ResultLine().Match(result.Output) is { Success: true } line
-            ? (string?)JsonNode.Parse(line.Groups[1].Value)?["status"]
-            : null;
+        var report = ResultLine().Match(result.Output) is { Success: true } line ? JsonNode.Parse(line.Groups[1].Value) : null;
+        var status = (string?)report?["status"];
         // A partial run still changed things and still has a backup, so it has to stay undoable.
         if (hasBackup)
-            return $"noid-privacy finished with status {status ?? "unknown"} (code {result.ExitCode}). What it changed can be undone.";
+        {
+            var missing = string.Join(", ", NotApplied(report));
+            return (missing == "" ? $"noid-privacy finished with status {status ?? "unknown"} (code {result.ExitCode})."
+                : $"Not applied: {missing}. The log says why.") + " What was changed can be undone.";
+        }
         var reason = status is null ? "" : $" ({status})";
         throw new InvalidOperationException($"noid-privacy stopped with code {result.ExitCode}{reason}. See the log above.");
     }
+
+    /// <summary>The titles of the parts that did not work.</summary>
+    static IEnumerable<string> NotApplied(JsonNode? report) =>
+        from module in report?["modules"] as JsonArray ?? []
+        where (bool?)module?["success"] == false
+        let id = (string?)module["name"]
+        select Noid.Modules.FirstOrDefault(known => known.Id == id)?.Title ?? id;
 
     static void Verify(ChangeItem item, string home, StepProgress progress)
     {
@@ -149,8 +159,13 @@ public sealed partial class NoidOperation(GitHubRelease? release = null) : Opera
     {
         if (!Directory.Exists(Root)) return null;
         var noted = item.Data.GetValueOrDefault(Session) is { } session ? Path.GetFullPath(session) : null;
-        List<string> all = [.. Directory.GetDirectories(Root).Select(ScriptIn).OfType<string>()
-            .SelectMany(script => Noid.SessionsOf(Path.GetDirectoryName(script)!))];
+        List<string> all;
+        try
+        {
+            all = [.. Directory.GetDirectories(Root).Select(ScriptIn).OfType<string>()
+                .SelectMany(script => Noid.SessionsOf(Path.GetDirectoryName(script)!))];
+        }
+        catch (UnauthorizedAccessException) { return null; }        // only administrators can look there, and only they can restore
         var backup = Runs.BackupOf(item.Data.GetValueOrDefault(Start), Account.SignedIn, item.Target, noted, all);
         return backup is not null && IsBackup(backup, Root) ? backup : null;
     }
@@ -197,6 +212,9 @@ public sealed partial class NoidOperation(GitHubRelease? release = null) : Opera
         IReadOnlyDictionary<string, string>? extra = null)
     {
         var environment = CleanEnvironment.Variables();
+        // Its scripts would only find out halfway.
+        if (environment.FirstOrDefault(variable => variable.Value == "").Key is { } unknown)
+            throw new InvalidOperationException($"Windows does not say what {unknown} is, so noid-privacy was not started.");
         foreach (var (name, value) in extra ?? new Dictionary<string, string>()) environment[name] = value;
         var program = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
         string[] arguments =

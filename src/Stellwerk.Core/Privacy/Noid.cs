@@ -105,11 +105,16 @@ public static partial class Noid
 
     [GeneratedRegex(@"^v?\d+(\.\d+){1,3}\z")] private static partial Regex Version();
 
-    /// <summary>The folder of every backup that this copy has made.</summary>
+    /// <summary>
+    /// The folder of every backup that this copy has made. When a part fails before it changes anything, noid-privacy keeps what it had
+    /// saved by then in a folder of its own, which it refuses to restore.
+    /// </summary>
     public static List<string> SessionsOf(string folder)
     {
         var backups = Path.Combine(folder, Backups);
-        return Directory.Exists(backups) ? [.. Directory.GetDirectories(backups, "Session_*")] : [];
+        return Directory.Exists(backups)
+            ? [.. Directory.GetDirectories(backups, "Session_*").Where(b => !Path.GetFileName(b).Contains("_Incomplete_"))]
+            : [];
     }
 
     /// <summary>The shipped configuration with only the chosen modules switched on.</summary>

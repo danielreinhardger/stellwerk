@@ -21,6 +21,18 @@ public class CleanEnvironmentTests
         finally { Environment.SetEnvironmentVariable(planted, null); }
     }
 
+    /// <summary>
+    /// The helper forgets all variables first, and then Windows has no answer for this folder. noid-privacy got "" for it and stopped
+    /// halfway. A test cannot forget its variables, so this makes sure that nobody asks Windows.
+    /// </summary>
+    [Fact]
+    public void The_folder_for_all_users_is_known_without_any_variable()
+    {
+        Assert.Equal(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), CleanEnvironment.ProgramData);
+        Assert.DoesNotContain(CleanEnvironment.Variables(), variable => variable.Value == "");
+        Assert.DoesNotContain(Support.SourceTree.Lines("src", ".cs"), line => line.Text.Contains("SpecialFolder.CommonApplicationData"));
+    }
+
     /// <summary>noid-privacy writes files there and then imports them with administrator rights.</summary>
     [Fact]
     public void Temporary_files_are_out_of_reach_for_other_programs()

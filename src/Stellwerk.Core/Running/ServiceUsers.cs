@@ -56,7 +56,7 @@ public sealed class ServiceUsers(IEnumerable<IdleRule> rules)
         static readonly string[] Windows =
         [
             Environment.GetFolderPath(Environment.SpecialFolder.Windows) + @"\",
-            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData) + @"\Microsoft\Windows Defender\Platform\",
+            CleanEnvironment.ProgramData + @"\Microsoft\Windows Defender\Platform\",
         ];
 
         /// <summary>So that no program is asked twice.</summary>

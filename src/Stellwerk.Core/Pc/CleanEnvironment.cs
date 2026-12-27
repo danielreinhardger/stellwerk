@@ -40,8 +40,8 @@ public static partial class CleanEnvironment
             ["CommonProgramFiles"] = Folder(Environment.SpecialFolder.CommonProgramFiles),
             ["CommonProgramW6432"] = Folder(Environment.SpecialFolder.CommonProgramFiles),
             ["CommonProgramFiles(x86)"] = Folder(Environment.SpecialFolder.CommonProgramFilesX86),
-            ["ProgramData"] = Folder(Environment.SpecialFolder.CommonApplicationData),
-            ["ALLUSERSPROFILE"] = Folder(Environment.SpecialFolder.CommonApplicationData),
+            ["ProgramData"] = ProgramData,
+            ["ALLUSERSPROFILE"] = ProgramData,
             ["PUBLIC"] = Path.GetDirectoryName(Folder(Environment.SpecialFolder.CommonDocuments)) ?? "",
             ["USERPROFILE"] = home,
             ["HOMEDRIVE"] = drive,
@@ -62,6 +62,21 @@ public static partial class CleanEnvironment
     {
         foreach (var name in Environment.GetEnvironmentVariables().Keys.Cast<string>()) Environment.SetEnvironmentVariable(name, null);
         foreach (var (name, value) in Variables()) Environment.SetEnvironmentVariable(name, value);
+    }
+
+    /// <summary>
+    /// The folder for the data of all users. Windows needs the variable SystemDrive to answer this one, the helper starts by forgetting all
+    /// variables, and an empty answer stays for good. So this looks where Windows would.
+    /// </summary>
+    public static string ProgramData { get; } = ReadProgramData();
+
+    static string ReadProgramData()
+    {
+        const string drive = "%SystemDrive%";
+        using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList");
+        var path = key?.GetValue("ProgramData", null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string;
+        return (path ?? drive + @"\ProgramData")
+            .Replace(drive, Path.GetPathRoot(Environment.SystemDirectory)!.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
     }
 
     static string Folder(Environment.SpecialFolder folder) => Environment.GetFolderPath(folder);
