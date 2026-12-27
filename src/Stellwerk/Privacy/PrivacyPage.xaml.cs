@@ -14,20 +14,11 @@ public sealed partial class PrivacyPage : UserControl, IScrollable
     {
         _model = model;
         InitializeComponent();
-        Offer(Level, Noid.PrivacyModes, model.PrivacyLevel);
-        Offer(Dns, Noid.DnsProviders, model.DnsProvider);
+        Level.ItemsSource = Show.List(Noid.PrivacyModes);
+        Dns.ItemsSource = Show.List(Noid.DnsProviders);
     }
 
     ScrollViewer IScrollable.Scroller => Scroller;
-
-    static void Offer(ComboBox box, IReadOnlyList<string> choices, string chosen)
-    {
-        box.ItemsSource = Show.List(choices);
-        box.SelectedIndex = choices.TakeWhile(choice => choice != chosen).Count();
-    }
-
-    void OnLevel(object sender, SelectionChangedEventArgs e) => _model.PrivacyLevel = Noid.PrivacyModes[Level.SelectedIndex];
-    void OnDns(object sender, SelectionChangedEventArgs e) => _model.DnsProvider = Noid.DnsProviders[Dns.SelectedIndex];
 
     internal static string NameOfTurnOff(string title) => $"Turn off {title}";
 
@@ -37,10 +28,11 @@ public sealed partial class PrivacyPage : UserControl, IScrollable
     async void OnPreview(object sender, RoutedEventArgs e) => await _model.PreviewAsync();
     async void OnApply(object sender, RoutedEventArgs e) => await _model.ApplyAsync();
 
-    /// <summary>The whole card works as the switch.</summary>
+    /// <summary>The whole card works as the switch. Where there is nothing to switch, the details say why.</summary>
     void OnModulePressed(object? sender, EventArgs e)
     {
         var module = sender!.Entry<PrivacyModule>();
-        module.IsSelected = !module.IsSelected;
+        if (module.CanSwitch) module.IsSelected = !module.IsSelected;
+        else module.Details!.IsOpen = !module.Details.IsOpen;
     }
 }
