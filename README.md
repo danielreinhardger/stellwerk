@@ -35,7 +35,7 @@ git clone https://github.com/danielreinhardger/stellwerk
 | Page | What it does | Uses |
 |---|---|---|
 | Home | Counts processes, threads, handles, services, CPU and memory, with a forecast of what optimizing would change. Shows what runs right now that nobody uses, and stops it. Turns printing on when you need it. Can close programs of your choice after each start of Windows | |
-| Services | Sets how services start, and says what you lose for each. Turns off Wi-Fi on a PC that always uses a cable | |
+| Services | Sets how services start, and says what you lose for each. Turns off Wi-Fi on a PC that always uses a cable, and Intel Dynamic Tuning on a desktop PC | |
 | Apps | Uninstalls Store apps and programs | Windows, winget |
 | Updates | Updates programs, lists Windows updates and explains failures | winget, Windows Update |
 | Windows settings | Quieter search, fewer tips and ads, less starting ahead of time | Values from [Win11Debloat](https://github.com/Raphire/Win11Debloat) |
@@ -48,6 +48,7 @@ git clone https://github.com/danielreinhardger/stellwerk
 |---|---|
 | Telemetry, phone and contacts, location, OneDrive | Exact for services, tasks and settings. Apps as below |
 | Service, Wi-Fi | Exact: start type, and running again if it was running. Works without a network |
+| Intel Dynamic Tuning | Exact: on or off, as it was |
 | Windows setting | Exact: every registry value as it was, and keys that did not exist are removed again |
 | Automatic stopping, closing after each start | Exact: the scheduled task is removed |
 | Turning printing on or off on Home | The switch itself. Only when that also changed how the service starts, it is recorded and undone exactly |

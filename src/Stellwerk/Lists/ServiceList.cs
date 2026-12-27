@@ -40,6 +40,8 @@ public sealed class ServiceList(Journal journal, ServiceDetails details, bool is
             if (ServiceReport.Find(rule.Name) is { } service) rows.Add(RowOf(rule, service, changedBack.Contains(rule)));
         if (WifiState.Read() is { } wifi)
             rows.Add(RowOf(wifi, NetworkLink.IsCableEnough(NetworkLink.Read()), WifiOperation.WasChangedBack(history, wifi)));
+        if (IntelTuning.Find() is { } tuning)
+            rows.Add(RowOfTuning(tuning.IsOn, Battery.IsThere, IntelTuningOperation.TurnedOffHere(history)));
         rows.AddRange(ServiceReport.OtherVendors().Select(RowOf));
         foreach (var rule in ServiceCatalog.Default.Keep)
             if (ServiceReport.Find(rule.Name) is { } service) rows.Add(RowOf(rule, service));
@@ -82,6 +84,27 @@ public sealed class ServiceList(Journal journal, ServiceDetails details, bool is
             Tone = isOff ? Tone.Good : isOffered && wasChangedBack ? Tone.Warn : Tone.None,
             Change = isOffered ? WifiOperation.Plan : null,
             Details = new(() => details.OfWifi(wifi, hasCable)),
+        };
+    }
+
+    /// <summary>
+    /// Never recommended, because it makes some games faster on some PCs. What something else turned off can be turned on here, because
+    /// there is no undo record for it.
+    /// </summary>
+    internal Row RowOfTuning(bool isOn, bool hasBattery, bool turnedOffHere)
+    {
+        var canTurnOff = isOn && !hasBattery;
+        var canTurnOn = !isOn && !turnedOffHere;
+        return new(!isOn ? AlreadySet : hasBattery ? LeftAlone : turnedOffHere ? ChangedBack : Open)
+        {
+            Title = IntelTuning.Name,
+            Detail = isOn && hasBattery ? "This PC has a battery, so it may need this for cooling and for saving power."
+                : "For desktop PCs. You lose: " + IntelTuning.Lose,
+            Glyph = Glyphs.Cpu,
+            State = canTurnOff ? "On → Off" : canTurnOn ? "Off → On" : isOn ? "On" : "Off",
+            Tone = !isOn ? Tone.Good : canTurnOff && turnedOffHere ? Tone.Warn : Tone.None,
+            Change = canTurnOff || canTurnOn ? () => IntelTuningOperation.Plan(on: canTurnOn) : null,
+            Details = new(() => details.OfTuning(isOn, turnedOffHere)),
         };
     }
 

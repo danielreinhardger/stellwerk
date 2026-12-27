@@ -33,6 +33,7 @@ public class OutcomeListTests : TemporaryFolder
 
     [Theory]
     [InlineData("wifi", "WlanSvc", "Automatic + sync task", "Disabled", "Wi-Fi", "off", "on")]
+    [InlineData("inteltuning", @"SWC\VID8086_DTT_1.0", "on", "off", "Intel Dynamic Tuning", "off", "on")]
     [InlineData("task", @"\Microsoft\Windows\Autochk\Proxy", "on", "off", "Task Proxy", "off", "on")]
     [InlineData("printing", "Spooler", "on", "off", "Printing", "off", "on")]
     [InlineData("service", "NoSuchService", "Automatic", "Manual", "NoSuchService", "manual", "automatic")]

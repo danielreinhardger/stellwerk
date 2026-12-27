@@ -1,6 +1,4 @@
-using Stellwerk.Core.Changes;
-
-namespace Stellwerk.Core.Running;
+namespace Stellwerk.Core.Changes;
 
 /// <summary>Turns something on or off that then runs by itself. Before/After = "on" or "off".</summary>
 public abstract class SwitchOperation : Operation

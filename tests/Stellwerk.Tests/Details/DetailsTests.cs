@@ -72,6 +72,19 @@ public class DetailsTests
     public void Wifi_that_something_else_turned_off_does_not_promise_an_undo() =>
         Assert.DoesNotContain("To get it back", Labels(Services.OfWifi(WifiState.Off, hasCable: true)));
 
+    [Theory]
+    [InlineData(true, false, "Undo it under History.")]
+    [InlineData(false, true, "Undo it under History.")]
+    [InlineData(false, false, "Select it here to turn it on.")]
+    public void Intel_tuning_tells_how_to_get_it_back(bool isOn, bool turnedOffHere, string way)
+    {
+        var facts = Services.OfTuning(isOn, turnedOffHere);
+        Assert.Equal(way, TextOf(facts, "To get it back"));
+        Assert.StartsWith(isOn ? "Yes" : "No", TextOf(facts, "Running"));
+        Assert.Contains("Innovation Platform Framework", TextOf(facts, "What stays"));
+        Assert.Contains("game", TextOf(facts, "Without it, you lose"));
+    }
+
     [Fact]
     public void A_service_from_Home_also_tells_its_use_and_activity()
     {

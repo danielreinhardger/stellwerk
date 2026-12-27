@@ -27,11 +27,12 @@ public static class ServiceReport
         return [.. ServiceCatalog.Default.Trim.Where(r => inForce.GetValueOrDefault(r.Name)?.After == r.Target && IsOff(r))];
     }
 
-    /// <summary>The same as names for a message, with Wi-Fi among them.</summary>
+    /// <summary>The same as names for a message, with Wi-Fi and Intel Dynamic Tuning among them.</summary>
     public static List<string> NamesChangedBack(ChangeHistory history)
     {
         var names = ChangedBack(history).ConvertAll(r => r.Name);
         if (WifiOperation.WasChangedBack(history, WifiState.Read())) names.Add("Wi-Fi");
+        if (IntelTuningOperation.TurnedOffHere(history) && IntelTuning.Find()?.IsOn == true) names.Add(IntelTuning.Name);
         return names;
     }
 

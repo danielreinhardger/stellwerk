@@ -91,7 +91,8 @@ page    -> ListSource.Plan(rows)      change items, made by the operation they b
 - The helper trusts neither plan nor undo record, because any program of the user can write both. It never touches a service that Windows
   needs, no driver, only disables services from the list, only sets registry values as `settings.json` has them, only runs the
   noid-privacy release that is written down in the source, and refuses steps that need no administrator rights. Wi-Fi is the one service
-  Windows may need that it turns off, and only while it finds a cable itself.
+  Windows may need that it turns off, and only while it finds a cable itself. Intel Dynamic Tuning is the one part of a driver that it
+  turns off, and only on a PC without a battery.
 - The user's environment variables are not trusted either. The helper empties them before it does anything else, what it starts gets
   `CleanEnvironment`, and before the window asks for approval, it looks for variables that make .NET load a file. Paths from a plan have to be on this PC (`LocalPath`), and settings have to
   belong to the user in front of the screen (`Account`).
@@ -260,8 +261,8 @@ Four decisions keep the file small. It was 57 MB once, and a tool against bloat 
 
 Undo records, tasks and choices of every user depend on these, so a test holds them in place:
 
-- the names of operations and their data in undo records (`service`, `wifi`, `printing`, `task`, `setting`, `appx`, `winget`, `autostop`,
-  `afterstart`, `noid`)
+- the names of operations and their data in undo records (`service`, `wifi`, `inteltuning`, `printing`, `task`, `setting`, `appx`,
+  `winget`, `autostop`, `afterstart`, `noid`)
 - the ids in `usage.json` (`svc:` and `app:`)
 - the ids in `settings.json`; undo needs the entry
 - the keys in `after-start.json` (`service:` and `program:`)

@@ -122,6 +122,45 @@ public class ServiceListTests
     }
 
     [Fact]
+    public void Intel_tuning_can_be_turned_off_on_a_desktop_PC_but_is_never_recommended()
+    {
+        var row = List.RowOfTuning(isOn: true, hasBattery: false, turnedOffHere: false);
+        Assert.Equal(("Can be trimmed", "Intel Dynamic Tuning", "On → Off"), (row.Group.Name, row.Title, row.State));
+        Assert.StartsWith("For desktop PCs. You lose: ", row.Detail);
+        Assert.Equal((true, false, Tone.None), (row.CanSelect, row.IsRecommended, row.Tone));
+        Assert.Equal((IntelTuningOperation.Id, "off"), (row.Change!().Op, row.Change!().After));
+    }
+
+    [Fact]
+    public void Intel_tuning_that_an_update_turned_on_again_stands_out()
+    {
+        var row = List.RowOfTuning(isOn: true, hasBattery: false, turnedOffHere: true);
+        Assert.Equal(("Changed back", "On → Off", Tone.Warn, true), (row.Group.Name, row.State, row.Tone, row.CanSelect));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Intel_tuning_is_left_alone_on_a_PC_with_a_battery(bool turnedOffHere)
+    {
+        var row = List.RowOfTuning(isOn: true, hasBattery: true, turnedOffHere);
+        Assert.Equal(("Left alone on purpose", "On", Tone.None, false), (row.Group.Name, row.State, row.Tone, row.CanSelect));
+        Assert.Equal("This PC has a battery, so it may need this for cooling and for saving power.", row.Detail);
+    }
+
+    /// <summary>What Stellwerk turned off is undone under History. Otherwise there is no undo record, so the way back is here.</summary>
+    [Theory]
+    [InlineData(true, "Off", false)]
+    [InlineData(false, "Off → On", true)]
+    public void Intel_tuning_that_is_off_can_be_turned_on_when_there_is_no_undo(bool turnedOffHere, string state, bool isOffered)
+    {
+        var row = List.RowOfTuning(isOn: false, hasBattery: false, turnedOffHere);
+        Assert.Equal(("Already set", state, Tone.Good, isOffered), (row.Group.Name, row.State, row.Tone, row.CanSelect));
+        Assert.Equal(isOffered ? "on" : null, row.Change?.Invoke().After);
+        Assert.False(row.IsRecommended);
+    }
+
+    [Fact]
     public void The_change_set_has_one_step_per_row()
     {
         var row = List.RowOf(Rule, Service("Automatic"), wasChangedBack: false);

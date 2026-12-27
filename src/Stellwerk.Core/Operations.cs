@@ -15,6 +15,7 @@ public static class Operations
     [
         new ServiceOperation(),
         new WifiOperation(),
+        new IntelTuningOperation(),
         new PrintOperation(),
         new TaskOperation(),
         new SettingOperation(),

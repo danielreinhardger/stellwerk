@@ -50,6 +50,18 @@ public sealed class ServiceDetails(Journal journal, UsageLog usage)
         };
     }
 
+    /// <param name="turnedOffHere">Whether there is an undo record for it.</param>
+    public IReadOnlyList<Fact> OfTuning(bool isOn, bool turnedOffHere) => new FactSheet
+    {
+        { "What it does", "Intel's driver for power and speed. On laptops and some ready-made PCs, it also takes part in cooling." },
+        { "Running", isOn ? "Yes, as one of the processes called WUDFHost.exe" : "No" },
+        { "Without it, you lose", IntelTuning.Lose + " Intel only offers that for some processors and games." },
+        { "To get it back", isOn || turnedOffHere ? "Undo it under History." : "Select it here to turn it on." },
+        { "What stays", "Intel's Innovation Platform Framework, which is another WUDFHost.exe. Its driver does not allow turning it off." },
+        { "Last change here", Describe.LastChange(journal, IntelTuningOperation.Id, IntelTuning.HardwareId) },
+        { "In Device Manager", "Under Software components, as Intel(R) Dynamic Tuning Technology" },
+    };
+
     /// <summary>Some vendors only repeat the name, which is no answer.</summary>
     static string? WhatItDoes(string service, RunningService? now)
     {
