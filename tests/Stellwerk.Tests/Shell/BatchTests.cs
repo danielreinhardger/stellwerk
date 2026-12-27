@@ -55,7 +55,7 @@ public sealed class BatchTests : IDisposable
         Assert.Equal(
             ["Noting the present versions, so you can undo this…", "1 of 2: First, changing…", "2 of 2: Second, changing…"],
             _texts.Where(text => text.EndsWith('…')));
-        Assert.True(_shell.Messages is { ShowsProgress: false, Progress: 0, ActionText: "" });
+        Assert.True(_shell.Messages is { ShowsProgress: false, Progress: 0, ActionText: "Undo" });
     }
 
     [Fact]
@@ -99,7 +99,22 @@ public sealed class BatchTests : IDisposable
     {
         StopDuring("b");
         await _shell.Worker.ApplyAsync(_shell.Plan("Change both", "a", "b"));
-        Assert.Equal("Done: Change both", _shell.Messages.Title);
+        Assert.Equal("Changed both", _shell.Messages.Title);
+    }
+
+    /// <summary>With administrator rights all of them are one block, and only the log tells how far it is.</summary>
+    [Fact]
+    public async Task A_block_for_the_helper_shows_the_same_from_its_log()
+    {
+        _shell.Operation.Protected.UnionWith(["a", "b"]);
+        _shell.Operation.Broken.Add("a");
+        Row[] rows = [new("First"), new("Second")];
+        await _shell.Worker.ApplyAsync(_shell.Plan("Change both", "a", "b"), rows);
+        Assert.Equal(["Windows asks for your approval…", "1 of 2: First, changing…", "2 of 2: Second, changing…"],
+            _texts.Where(text => text.EndsWith('…')));
+        Assert.Equal((Phase.Failed, "Failed"), rows[0].Shown[^1]);
+        Assert.Equal((Phase.Done, "Done"), rows[1].Shown[^1]);
+        Assert.Equal(2, rows[1].Shown.Count(shown => shown.Item1 is Phase.Waiting or Phase.Working));
     }
 
     (string Title, string Text, Tone Tone) Message() => (_shell.Messages.Title, _shell.Messages.Text, _shell.Messages.Tone);

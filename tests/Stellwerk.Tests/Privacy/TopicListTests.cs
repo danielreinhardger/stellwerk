@@ -77,7 +77,7 @@ public sealed class TopicListTests : IDisposable
         await _topics.RefreshAsync();
         _shell.Operation.Broken.Add("telemetry third");
         await _topics.TurnOffAsync(_topics.Cards[0]);
-        Assert.Equal("Turn off telemetry: 1 of 2 not done", _shell.Messages.Title);
+        Assert.Equal("Turned off telemetry, but 1 of 2 did not work", _shell.Messages.Title);
         Assert.True(_topics.Cards[0] is { State: "2 of 3 off", CanTurnOff: true });
     }
 

@@ -26,6 +26,9 @@ public sealed class SettingOperation(IReadOnlyList<SettingRule>? catalog = null)
     public override string? Read(ChangeItem item) => Write(RegistryOf(item).Now(Checked(item, item.After!)));
     public override string LabelOf(ChangeItem item) => RuleOf(item)?.Title ?? item.Label;
 
+    /// <summary>Its states are registry values, which nobody wants to read.</summary>
+    protected override string InShort(ChangeItem item, Direction direction) => direction == Direction.Apply ? "set" : "as before";
+
     /// <summary>The registry as the user sees it who asked for the change.</summary>
     static RegistryValues RegistryOf(ChangeItem item)
     {

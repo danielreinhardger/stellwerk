@@ -68,7 +68,11 @@ at types while it runs. A type without that does not compile.
 
 ```
 page    -> ListSource.Plan(rows)      change items, made by the operation they belong to
-        -> Worker                     asks, shows progress, reports the result
+        -> Worker                     asks, runs the batch, shows the message
+           BatchStep                  a change with the row and the line of the question that stand for it
+           BatchProgress              hears of each step; BlockProgress reads the log of the helper instead
+           BatchDisplay               shows both the same way, on the rows and in the message
+           OutcomeList, BatchReport   what became of each (Operation.ResultsOf), and the message about it
         -> Engine.ApplyAsync          1. Operation.Prepare   notes the present state
                                       2. Journal.Save        on disk before anything changes
                                       3. Operation.Apply     one step after the other

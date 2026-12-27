@@ -25,6 +25,9 @@ public sealed class StoreAppOperation : Operation
     public override bool NeedsAdmin(ChangeItem item) => false;
     public override string? Read(ChangeItem item) => StoreApps.Version(item.Target);
 
+    protected override string InShort(ChangeItem item, Direction direction) =>
+        StateAfter(item, direction) == "" ? "uninstalled" : "installed";
+
     static bool IsInstalled(ChangeItem item) => StoreApps.Version(item.Target) != "";
 
     public override void Apply(ChangeItem item, StepProgress progress)

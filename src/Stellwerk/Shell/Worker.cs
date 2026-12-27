@@ -21,7 +21,7 @@ public sealed partial class Worker : Observable
         (_engine, _dialog, _messages, _log, _ui) = (engine, dialog, messages, log, ui);
         log.Written += line =>
         {
-            if (IsBusy && !messages.ShowsProgress && !string.IsNullOrWhiteSpace(line)) messages.Text = line.Trim();
+            if (IsBusy && !messages.ShowsProgress && LogLine.InShort(line) is { } text) messages.Text = text;
         };
     }
 
@@ -37,6 +37,9 @@ public sealed partial class Worker : Observable
 
     /// <summary>Something was done, whether it worked or not.</summary>
     public event Action? Finished;
+
+    /// <summary>The page on screen shows something that is no longer so, because the message had a button for undo.</summary>
+    public event Action? UndoneFromMessage;
 
     /// <summary>Does something that takes a while. The work returns what to tell about it, or null for nothing.</summary>
     /// <returns>False when it did not work or something else is being done.</returns>
@@ -66,50 +69,49 @@ public sealed partial class Worker : Observable
     public async Task<bool> ReviewAndApplyAsync(ChangeSet set, Question question, IReadOnlyList<IBatchRow>? rows = null)
     {
         if (set.Items.Count == 0 || IsBusy || !await _dialog.AskAsync(question)) return false;
-        await ApplyAsync(set, rows);
+        await ApplyAsync(set, rows, question.Lines);
         return true;
     }
 
-    public Task<bool> ApplyAsync(ChangeSet set, IReadOnlyList<IBatchRow>? rows = null) => DoAsync(set.Title, async () =>
-    {
-        using var stop = new CancellationTokenSource();
-        var planned = set.Items.Count;
-        if (_engine.CanStop(set))
+    /// <param name="shown">How the question showed what will change.</param>
+    public Task<bool> ApplyAsync(ChangeSet set, IReadOnlyList<IBatchRow>? rows = null, IReadOnlyList<Entry>? shown = null) =>
+        DoAsync(set.Title, async () =>
         {
-            _messages.FollowSteps("Noting the present versions, so you can undo this…", "Stop after this one", () =>
-            {
-                stop.Cancel();
-                _messages.Text = "Stops as soon as the present step is finished…";
-            });
-        }
-        await _engine.ApplyAsync(set, new BatchProgress(set, rows, _messages, _log, _ui, stop.Token), stop.Token);
-        return set.Items.Count == planned ? Summary(set, Direction.Apply) : StoppedEarly(set, planned);
-    });
+            var steps = BatchStep.Of([.. set.Items], shown, rows);
+            using var stop = new CancellationTokenSource();
+            if (_engine.CanStop(set)) OfferToStop(stop);
+            await _engine.ApplyAsync(set, Follow(set, steps, "Changing", stop.Token), stop.Token);
+            var done = steps.Where(step => set.Items.Contains(step.Item));      // stopping early takes the rest out of the set
+            return new BatchReport(set, steps.Count, OutcomeList.Of(done, _engine, Direction.Apply))
+                .AfterApply(undo: () => _ = UndoFromMessageAsync(set));
+        });
 
     public Task<bool> UndoAsync(ChangeSet set) => DoAsync("Undo: " + set.Title, async () =>
     {
-        await _engine.UndoAsync(set, new BatchProgress(set, null, _messages, _log, _ui, CancellationToken.None));
-        return Summary(set, Direction.Undo);
+        var steps = BatchStep.Of([.. set.Items.Where(i => i.IsActive)]);
+        await _engine.UndoAsync(set, Follow(set, steps, "Undoing"));
+        return new BatchReport(set, steps.Count, OutcomeList.Of(steps, _engine, Direction.Undo)).AfterUndo();
     });
 
-    static Message StoppedEarly(ChangeSet set, int planned)
+    async Task UndoFromMessageAsync(ChangeSet set)
     {
-        var failed = set.Items.Count(i => i.Status == ItemStatus.Failed);
-        return new($"Stopped after {set.Items.Count} of {planned}",
-            (failed > 0 ? $"{failed} did not work. " : "") + "The rest was left as it was.", Tone.Warn);
+        await UndoAsync(set);
+        UndoneFromMessage?.Invoke();
     }
 
-    static Message Summary(ChangeSet set, Direction direction)
-    {
-        var isUndo = direction == Direction.Undo;
-        var failed = set.Items.FindAll(i => isUndo ? i.IsActive : i.Status != ItemStatus.Done);
-        if (failed.Count > 0)
+    void OfferToStop(CancellationTokenSource stop) =>
+        _messages.FollowSteps("Noting the present versions, so you can undo this…", "Stop after this one", () =>
         {
-            var share = failed.Count == set.Items.Count ? "not done" : $"{failed.Count} of {set.Items.Count} not done";
-            return new($"{set.Title}: {share}", failed[0].Message ?? "", Tone.Bad);
-        }
-        var notes = string.Join(" ", set.Items.Select(i => i.Message).OfType<string>().Distinct().Take(2));
-        if (notes == "" && !isUndo && set.Journaled) notes = "You can undo this under History.";
-        return new((isUndo ? "Undone: " : "Done: ") + set.Title, notes);
+            stop.Cancel();
+            _messages.Text = "Stops as soon as the present step is finished…";
+        });
+
+    /// <summary>What can be stopped is done step by step. Several others are one block for the helper, which needs an approval.</summary>
+    IRunObserver Follow(ChangeSet set, IReadOnlyList<BatchStep> steps, string what, CancellationToken stop = default)
+    {
+        var isBlock = steps.Count > 1 && !_engine.CanStop(set);
+        if (isBlock) _messages.FollowSteps("Windows asks for your approval…");
+        var display = new BatchDisplay(steps, _messages);
+        return isBlock ? new BlockProgress(steps, display, _log, _ui, what) : new BatchProgress(steps, display, _log, _ui, stop);
     }
 }

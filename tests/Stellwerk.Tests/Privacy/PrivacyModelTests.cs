@@ -86,7 +86,7 @@ public sealed class PrivacyModelTests : IDisposable
         Assert.Equal(
             "600 in place, 90 not in place, 4 not checked, 6 not applicable. \"Not in place\" includes settings you never asked for.",
             _model.Protection);
-        Assert.Equal("Done: Check current protection", _shell.Messages.Title);
+        Assert.Equal("Checked current protection", _shell.Messages.Title);
         Assert.Contains($"noid-privacy {Noid.Release.Tag} is ready and its checksum matches.", _shell.Log.Lines.Select(l => l.Text));
         Assert.Empty(_shell.Dialog.Asked);
         Assert.Empty(_shell.Journal.Read().Sets);
@@ -98,7 +98,7 @@ public sealed class PrivacyModelTests : IDisposable
         _shell.Operation.OnStep = _ => throw new InvalidOperationException("The check ended without a result.");
         await _model.CheckAsync();
         Assert.Equal(NotChecked, _model.Protection);
-        Assert.Equal("Check current protection: not done", _shell.Messages.Title);
+        Assert.Equal("Check current protection did not work", _shell.Messages.Title);
     }
 
     [Fact]

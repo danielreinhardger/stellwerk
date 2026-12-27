@@ -28,6 +28,9 @@ public sealed class ChangeItem
     /// <summary>True when undo still has something to do here. Pending means the run was interrupted, perhaps halfway.</summary>
     [JsonIgnore] public bool IsActive => Status is ItemStatus.Done or ItemStatus.Pending;
 
+    /// <summary>Whether the last run did with it what it was meant to.</summary>
+    public bool HasWorked(Direction direction) => direction == Direction.Undo ? !IsActive : Status == ItemStatus.Done;
+
     /// <summary>
     /// True when the order of undoing the two matters. Without a state before (<see cref="Operation.Read"/>), nobody knows what exactly a
     /// step changed, so it goes together with every other step of its kind.

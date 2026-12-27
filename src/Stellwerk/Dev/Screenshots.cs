@@ -116,28 +116,42 @@ sealed class Screenshots(MainWindow window, ShellModel shell, string folder)
     {
         shell.Navigation.Go(PageId.Home);
         var logo = await Icons.ForPackage("Microsoft.WindowsStore_8wekyb3d8bbwe");
-        Outcome[] results =
-        [
-            new("Scanner service", Glyphs.Services, null, Problem: "Something uses it right now."),
-            new("Compiler server", Glyphs.Program, null, "243 MB", 1),
-            new("Build worker", Glyphs.Program, null, "140 MB", 0.58),
-            new("Microsoft Store Install Service", Glyphs.Program, logo, "5,0 MB", 0.02),
-            new("Phone Service", Glyphs.Services, null, "stopped"),
-        ];
-        shell.Messages.Show(new("Stopped 4", "388 MB free again. 1 still runs, see the note there.", Tone.Warn, Results: results));
-        shell.Messages.ShowsLog = true;
-        await Task.Delay(3 * ShortPause);
-        await SaveAsync("x-results");
-        shell.Log.Write("[12:00:00] Update 5 programs");
-        shell.Log.Write("  Contoso Editor: Successfully installed");
-        shell.Messages.Show(new("Done: Update 5 programs", "You can undo this under History."));
+        shell.Messages.ShowsDetails = true;
+        await SaveMessageAsync("x-results", new("Stopped 4", "388 MB free again. 1 still runs, see the note there.", Tone.Warn,
+            Results: OutcomeList.Arrange(
+            [
+                new("Scanner service", Glyphs.Services, null, Problem: "Something uses it right now."),
+                new("Compiler server", Glyphs.Program, null, "243 MB", 243),
+                new("Build worker", Glyphs.Program, null, "140 MB", 140),
+                new("Microsoft Store Install Service", Glyphs.Program, logo, "5,0 MB", 5),
+                new("Phone Service", Glyphs.Services, null, "stopped"),
+            ])));
+        await SaveMessageAsync("x-changed", new("Changed 4 services, but 1 of 4 did not work", "Access is denied.", Tone.Warn, "Undo",
+            Results: OutcomeList.Arrange(
+            [
+                new("IP Helper", Glyphs.Services, null, "disabled"),
+                new("Shell Hardware Detection", Glyphs.Services, null, "manual",
+                    Note: "Start type is set, but it is still running. It takes effect at the next restart."),
+                new("Contoso Agent", Glyphs.Services, null, Problem: "Access is denied."),
+                new("Wi-Fi", Glyphs.Wifi, null, "off"),
+            ])));
+        shell.Log.Write("[12:00:00] Change 4 services");
+        shell.Log.Write("  Contoso Agent: Access is denied");
+        shell.Messages.PrefersLog = true;
         await Task.Delay(2 * ShortPause);
         await SaveAsync("x-log");
-        shell.Messages.ShowsLog = false;
+        shell.Messages.ShowsDetails = false;
         shell.Messages.Show(new("Stopped Contoso Editor", "30 MB free again.", ActionText: "Start again"));
         await Task.Delay(2 * ShortPause);
         await SaveAsync("x-message");
         shell.Messages.IsOpen = false;
+    }
+
+    async Task SaveMessageAsync(string name, Message message)
+    {
+        shell.Messages.Show(message);
+        await Task.Delay(3 * ShortPause);
+        await SaveAsync(name);
     }
 
     async Task TakeNarrowWindowAsync()

@@ -27,6 +27,28 @@ public abstract class Operation
     /// </summary>
     public virtual string LabelOf(ChangeItem item) => item.Label;
 
+    /// <summary>What became of an item, in words for the user. Several when one item stands for several things.</summary>
+    public virtual IReadOnlyList<ItemResult> ResultsOf(ChangeItem item, Direction direction) =>
+    [
+        item.HasWorked(direction)
+            ? new(NameOf(item), InShort(item, direction), Note: item.Message ?? "")
+            : new(NameOf(item), Problem: item.Message ?? "Not done."),
+    ];
+
+    /// <summary>What an item is about, without what happens to it.</summary>
+    protected virtual string NameOf(ChangeItem item)
+    {
+        const string removal = "Uninstall ";
+        var label = LabelOf(item);
+        return label.StartsWith(removal, StringComparison.Ordinal) ? label[removal.Length..] : label.Split(": ")[0];
+    }
+
+    /// <summary>What became of an item that worked, in a word or two. "" when there is nothing short to say.</summary>
+    protected virtual string InShort(ChangeItem item, Direction direction) => StateAfter(item, direction).ToLowerInvariant();
+
+    protected static string StateAfter(ChangeItem item, Direction direction) =>
+        (direction == Direction.Apply ? item.After : item.Before) ?? "";
+
     /// <summary>Throws when it did not work. The message is shown to the user.</summary>
     public abstract void Apply(ChangeItem item, StepProgress progress);
 

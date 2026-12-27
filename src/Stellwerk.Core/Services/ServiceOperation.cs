@@ -24,6 +24,8 @@ public sealed class ServiceOperation : Operation
     public override string? Read(ChangeItem item) => WindowsServices.StartTypeOf(item.Target);
     public override string LabelOf(ChangeItem item) => item.Before is null ? item.Label : LabelOf(item.Target, item.Before, item.After);
 
+    protected override string NameOf(ChangeItem item) => ServiceReport.Find(item.Target)?.Display ?? item.Target;
+
     public override void Prepare(IReadOnlyList<ChangeItem> items)
     {
         base.Prepare(items);

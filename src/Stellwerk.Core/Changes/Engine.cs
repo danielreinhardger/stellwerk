@@ -13,6 +13,9 @@ public sealed class Engine(Journal journal, IEnumerable<Operation> operations, I
 
     public Journal Journal => journal;
 
+    /// <inheritdoc cref="Operation.ResultsOf"/>
+    public IReadOnlyList<ItemResult> ResultsOf(ChangeItem item, Direction direction) => _steps.OperationOf(item).ResultsOf(item, direction);
+
     /// <summary>True when the batch can end between two steps. Steps with administrator rights run as one block.</summary>
     public bool CanStop(ChangeSet set) => set.Items.Count > 1 && !set.Items.Exists(_steps.NeedsAdmin);
 

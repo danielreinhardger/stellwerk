@@ -22,7 +22,7 @@ public class MessageBarTests
         busy.Show(new("Done"));
         busy.Begin("Next");
         read.Show(new("Done"));
-        read.ShowsLog = true;       // someone reads the details
+        read.ShowsDetails = true;       // someone reads the details
 
         var clock = Stopwatch.StartNew();
         while (_bar.IsOpen && clock.Elapsed < TimeSpan.FromSeconds(9)) await Task.Delay(20);
@@ -81,17 +81,35 @@ public class MessageBarTests
         Assert.Empty(_bar.Results);
     }
 
+    /// <summary>Otherwise someone has to look for the reason, and the message closes by itself meanwhile.</summary>
+    [Fact]
+    public void Problems_open_the_details_but_only_for_their_own_message()
+    {
+        _bar.Show(new("Done", Results: [new("a", "", null)]));
+        Assert.False(_bar.ShowsDetails);
+        _bar.Show(new("Changed 2", Tone: Tone.Warn, Results: [new("a", "", null, Problem: "broken")]));
+        Assert.True(_bar.ShowsDetails);
+        _bar.PrefersLog = true;
+        _bar.Begin("Next");
+        Assert.True(_bar is { ShowsDetails: false, PrefersLog: false });
+
+        _bar.ShowsDetails = true;       // the user wants to see them
+        _bar.Show(new("Changed 2", Tone: Tone.Warn, Results: [new("a", "", null, Problem: "broken")]));
+        _bar.Begin("Next");
+        Assert.True(_bar.ShowsDetails);
+    }
+
     /// <summary>Who opened it wants to read along, also when the next step begins and when the result is there.</summary>
     [Fact]
     public void An_open_log_stays_open_from_one_message_to_the_next()
     {
         _bar.Begin("First step");
-        _bar.ShowsLog = true;
+        _bar.ShowsDetails = true;
         _bar.End();
         _bar.Begin("Second step");
-        Assert.True(_bar.ShowsLog);
+        Assert.True(_bar.ShowsDetails);
         _bar.End();
         _bar.Show(new("Done"));
-        Assert.True(_bar.ShowsLog);
+        Assert.True(_bar.ShowsDetails);
     }
 }

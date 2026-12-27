@@ -143,9 +143,19 @@ public sealed partial class RunningList(
             if (rows.Count > 1) _stopsSeveral = false;
             Summarize();
         }
-        messages.Show(Report(results) with { Results = OutcomesOf(rows, results) });
+        messages.Show(Report(results) with { Results = OutcomeList.Arrange(results.Select(OutcomeOf)) });
 
-        void Conclude(StopResult result) => this.Conclude(rows.First(r => r.Item.Id == result.Item.Id), result.Problem);
+        void Conclude(StopResult result) => this.Conclude(RowOf(result), result.Problem);
+        RunningRow RowOf(StopResult result) => rows.First(r => r.Item.Id == result.Item.Id);
+
+        Outcome OutcomeOf(StopResult result)
+        {
+            var (item, row) = (result.Item, RowOf(result));
+            if (result.Problem is { } problem) return new(item.Name, row.Glyph, row.Icon, Problem: problem);
+            return item.Memory > 0
+                ? new(item.Name, row.Glyph, row.Icon, Format.Bytes(item.Memory), item.Memory)
+                : new(item.Name, row.Glyph, row.Icon, "stopped");
+        }
     }
 
     /// <summary>One of them is done, while others may still be stopping.</summary>
@@ -162,21 +172,6 @@ public sealed partial class RunningList(
             Others.Remove(row);
         }
         Summarize();
-    }
-
-    /// <summary>What needs attention first, then what brought most.</summary>
-    static IReadOnlyList<Outcome> OutcomesOf(IReadOnlyList<RunningRow> rows, IReadOnlyList<StopResult> results)
-    {
-        var most = (double)results.Max(r => r.Problem is null ? r.Item.Memory : 0);
-        var outcomes =
-            from result in results
-            let item = result.Item
-            let row = rows.First(r => r.Item.Id == item.Id)
-            orderby result.Problem is null, item.Memory descending
-            select result.Problem is { } problem ? new Outcome(item.Name, row.Glyph, row.Icon, Problem: problem)
-                : item.Memory > 0 ? new Outcome(item.Name, row.Glyph, row.Icon, Format.Bytes(item.Memory), item.Memory / most)
-                : new Outcome(item.Name, row.Glyph, row.Icon, "stopped");
-        return [.. outcomes];
     }
 
     static Message Report(IReadOnlyList<StopResult> results)

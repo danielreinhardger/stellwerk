@@ -124,7 +124,7 @@ public sealed class WorkerTests : IDisposable
     {
         Assert.True(await Worker.ReviewAndApplyAsync(_shell.Plan("Change a", "a"), _question));
         Assert.Equal("new", _shell.Operation.State["a"]);
-        AssertMessage("Done: Change a", UndoHint, Tone.Good);
+        AssertMessage("Changed a", UndoHint, Tone.Good);
 
         Assert.True(await Worker.UndoAsync(Assert.Single(_shell.Journal.Read().Sets)));
         Assert.Equal("old", _shell.Operation.State["a"]);
@@ -138,6 +138,7 @@ public sealed class WorkerTests : IDisposable
         preview.Journaled = false;
         await Worker.ApplyAsync(preview);
         AssertMessage("Done: Preview", "", Tone.Good);
+        Assert.Equal("", Messages.ActionText);
     }
 
     [Fact]
@@ -150,17 +151,41 @@ public sealed class WorkerTests : IDisposable
             _ => "Too much to read.",
         };
         await Worker.ApplyAsync(_shell.Plan("Change it", "a", "b", "c", "d"));
-        AssertMessage("Done: Change it", "Restart Windows. Sign in again.", Tone.Good);
+        AssertMessage("Changed it", "Restart Windows. Sign in again.", Tone.Good);
     }
 
     [Theory]
-    [InlineData("Change it: 1 of 2 not done", "b is broken", "b")]
-    [InlineData("Change it: not done", "a is broken", "a", "b")]
-    public async Task A_failed_step_is_told_with_its_reason(string title, string text, params string[] broken)
+    [InlineData("Changed it, but 1 of 2 did not work", "b is broken", Tone.Warn, "b")]
+    [InlineData("Change it did not work", "The list says why.", Tone.Bad, "a", "b")]
+    public async Task A_failed_step_is_told_with_its_reason(string title, string text, Tone tone, params string[] broken)
     {
         BreakOn(broken);
-        Assert.False(await Worker.ApplyAsync(_shell.Plan("Change it", "a", "b")));
-        AssertMessage(title, text, Tone.Bad);
+        Assert.Equal(tone == Tone.Warn, await Worker.ApplyAsync(_shell.Plan("Change it", "a", "b")));
+        AssertMessage(title, text, tone);
+        Assert.Equal(broken.Select(b => (b.ToUpperInvariant(), b + " is broken")),
+            Messages.Results.Take(broken.Length).Select(r => (r.Name, r.Problem)));
+    }
+
+    [Fact]
+    public async Task Each_result_looks_like_the_thing_in_the_question()
+    {
+        Entry[] lines = [new() { Title = "First", Glyph = "1" }, new() { Title = "Second" }];
+        var question = new Question("Change it?", "", "Change", lines);
+        await Worker.ReviewAndApplyAsync(_shell.Plan("Change it", "a", "b"), question);
+        Assert.Equal([("First", "1", "new"), ("Second", Glyphs.Program, "new")], Messages.Results.Select(r => (r.Name, r.Glyph, r.Amount)));
+    }
+
+    [Fact]
+    public async Task A_change_can_be_undone_right_from_its_message()
+    {
+        var hasReloaded = new TaskCompletionSource();
+        Worker.UndoneFromMessage += hasReloaded.SetResult;
+        await Worker.ApplyAsync(_shell.Plan("Change it", "a", "b"));
+        Assert.Equal("Undo", Messages.ActionText);
+        Messages.RunAction();
+        await hasReloaded.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        AssertMessage("Undone: Change it", "", Tone.Good);
+        Assert.Equal([("A", "old"), ("B", "old")], Messages.Results.Select(r => (r.Name, r.Amount)));
     }
 
     [Fact]
@@ -169,8 +194,8 @@ public sealed class WorkerTests : IDisposable
         var changes = _shell.Plan("Change it", "a", "b");
         await Worker.ApplyAsync(changes);
         BreakOn("a");
-        Assert.False(await Worker.UndoAsync(changes));
-        AssertMessage("Change it: 1 of 2 not done", "a is broken", Tone.Bad);
+        Assert.True(await Worker.UndoAsync(changes));
+        AssertMessage("Undone: Change it, but 1 of 2 did not work", "a is broken", Tone.Warn);
     }
 
     [Fact]

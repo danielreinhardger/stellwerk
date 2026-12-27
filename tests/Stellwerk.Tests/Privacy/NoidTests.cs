@@ -52,9 +52,9 @@ public class NoidTests : TemporaryFolder
     public void Result_of_a_check_is_told_as_a_sentence()
     {
         var item = NoidOperation.Plan(NoidMode.Verify, Choices, "x.zip");
-        Assert.Null(NoidOperation.VerifiedSummary(item));
+        Assert.Null(NoidOperation.CheckOf(item));
         item.Data["verify"] = """{"verified":610,"failed":12,"notChecked":3}""";
-        Assert.Equal("610 in place, 12 not in place, 3 not checked, 0 not applicable.", NoidOperation.VerifiedSummary(item));
+        Assert.Equal("610 in place, 12 not in place, 3 not checked, 0 not applicable.", NoidOperation.CheckOf(item)!.Summary);
     }
 
     [Fact]
@@ -65,22 +65,6 @@ public class NoidTests : TemporaryFolder
         Write(@"Backups\Other\x.json", "");
         Write(@"Backups\Session_2_Incomplete_Privacy\x.json", "");
         Assert.Equal([In("Backups", "Session_1")], Noid.SessionsOf(Folder));
-    }
-
-    /// <summary>What a run left behind in which two parts failed before they changed anything.</summary>
-    [Fact]
-    public void A_run_that_worked_in_part_says_what_is_missing()
-    {
-        const string report = """NOID_RESULT_JSON={"status":"Failed","modules":[{"name":"Privacy","success":false},"""
-            + """{"name":"ASR","success":true},{"name":"AdvancedSecurity","success":false}]}""";
-        Assert.Equal("Not applied: Privacy, Advanced security. The log says why. What was changed can be undone.",
-            NoidOperation.Judge(new(4, report), isPreview: false, hasBackup: true));
-        Assert.Equal("noid-privacy finished with status unknown (code 4). What was changed can be undone.",
-            NoidOperation.Judge(new(4, ""), isPreview: false, hasBackup: true));
-        var nothing = Assert.Throws<InvalidOperationException>(() => NoidOperation.Judge(new(4, report), false, hasBackup: false));
-        Assert.Equal("noid-privacy stopped with code 4 (Failed). See the log above.", nothing.Message);
-        Assert.Equal("Restart Windows to finish.", NoidOperation.Judge(new(10, ""), isPreview: false, hasBackup: true));
-        Assert.Null(NoidOperation.Judge(new(0, ""), isPreview: false, hasBackup: true));
     }
 
     [Fact]

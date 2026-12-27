@@ -15,7 +15,7 @@ public sealed class StepRunner(IEnumerable<Operation> operations)
     /// <summary>A failure is noted on the item and never stops the batch.</summary>
     public void Run(ChangeItem item, Direction direction, IRunObserver observer)
     {
-        observer.Log($"{(direction == Direction.Undo ? "Undoing" : "Applying")}: {item.Label}");
+        observer.Log(StepLog.Begin(item, direction));
         observer.OnStep(item, StepName(direction));
         item.Message = null;
         try
@@ -23,14 +23,14 @@ public sealed class StepRunner(IEnumerable<Operation> operations)
             var progress = new StepProgress(item, observer);
             if (direction == Direction.Undo) Undo(item, progress);
             else Apply(item, progress);
-            observer.Log(item.Message is null ? "  done" : "  done, note: " + item.Message);
+            observer.Log(StepLog.Done(item.Message));
         }
         catch (Exception e)
         {
             item.Message = e.Message;
             // A failed undo can be tried again. A change that failed halfway has to stay undoable.
             if (direction == Direction.Apply) item.Status = IsHalfDone(item) ? ItemStatus.Pending : ItemStatus.Failed;
-            observer.Log("  FAILED: " + e.Message);
+            observer.Log(StepLog.Failed(e.Message));
         }
         observer.OnStep(item, "");
     }

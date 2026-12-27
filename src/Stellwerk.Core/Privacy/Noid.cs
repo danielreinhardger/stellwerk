@@ -130,14 +130,4 @@ public static partial class Noid
         foreach (var (name, module) in modules.AsObject()) module!["enabled"] = choices.Modules.Contains(name);
         return config.ToJsonString();
     }
-
-    /// <summary>The result of a check as one sentence.</summary>
-    public static string Summary(string verifyJson)
-    {
-        var result = JsonNode.Parse(verifyJson)!;
-        return $"{Count("verified")} in place, {Count("failed")} not in place, "
-            + $"{Count("notChecked")} not checked, {Count("notApplicable")} not applicable.";
-
-        int Count(string name) => (int?)result[name] ?? 0;
-    }
 }

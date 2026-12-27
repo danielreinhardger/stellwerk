@@ -8,7 +8,7 @@
   <UserControl.Resources>
     <DataTemplate x:Key="OutcomeRow" x:DataType="s:Outcome">
       <!-- The names stand below the title. -->
-      <Grid ColumnDefinitions="36,*,64,Auto" MinHeight="36" Padding="0,6">
+      <Grid ColumnDefinitions="36,*,Auto,Auto" MinHeight="36" Padding="0,6">
         <Grid Width="20" Height="20" VerticalAlignment="Center">
           <FontIcon Glyph="{x:Bind Glyph}"
                     FontSize="16"
@@ -19,6 +19,7 @@
         <StackPanel Grid.Column="1" Margin="14,0,12,0" VerticalAlignment="Center">
           <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis"/>
           <TextBlock Text="{x:Bind Problem}" Style="{StaticResource TextWarn}" Visibility="{x:Bind c:Show.Text(Problem)}"/>
+          <TextBlock Text="{x:Bind Note}" Style="{StaticResource Caption}" Visibility="{x:Bind c:Show.Text(Note)}"/>
         </StackPanel>
         <Border Grid.Column="2"
                 Width="{x:Bind s:MessageBarView.LengthOf(Share)}"
@@ -42,12 +43,12 @@
         x:Load="{x:Bind Messages.IsOpen, Mode=OneWay, FallbackValue=False}"
         Style="{StaticResource FloatingSurface}"
         HorizontalAlignment="Stretch"
-        MaxWidth="{x:Bind s:MessageBarView.WidthFor(Messages.ShowsLog, Messages.Results), Mode=OneWay}"
+        MaxWidth="{x:Bind s:MessageBarView.WidthFor(Messages.Details), Mode=OneWay}"
         Margin="{x:Bind s:MessageBarView.Place(Messages.IsRaised), Mode=OneWay}"
         Padding="16"
         BorderBrush="{ThemeResource ControlStrokeColorSecondaryBrush}"
         Background="{ThemeResource SolidBackgroundFillColorQuarternaryBrush}"
-        RowDefinitions="Auto,Auto"
+        RowDefinitions="Auto,Auto,Auto"
         Translation="0,0,32"
         Loaded="OnShown">
     <Grid.Transitions>
@@ -88,7 +89,7 @@
       </StackPanel>
       <ToggleButton Grid.Column="2"
                     Style="{StaticResource Chevron}"
-                    IsChecked="{x:Bind Messages.ShowsLog, Mode=TwoWay}"
+                    IsChecked="{x:Bind Messages.ShowsDetails, Mode=TwoWay}"
                     VerticalAlignment="Top"
                     Margin="0,2,0,0"
                     AutomationProperties.Name="Details"
@@ -110,7 +111,7 @@
 
     <!-- What became of each, or otherwise what was written down on the way -->
     <ScrollViewer x:Name="Results"
-                  x:Load="{x:Bind s:MessageBarView.HasResults(Messages.ShowsLog, Messages.Results), Mode=OneWay, FallbackValue=False}"
+                  x:Load="{x:Bind s:MessageBarView.AreResults(Messages.Details), Mode=OneWay, FallbackValue=False}"
                   Grid.Row="1"
                   MaxHeight="300"
                   Margin="-16,14,-16,-8"
@@ -123,7 +124,7 @@
                     AutomationProperties.Name="Results"/>
     </ScrollViewer>
     <ListView x:Name="Lines"
-              x:Load="{x:Bind s:MessageBarView.HasOnlyLog(Messages.ShowsLog, Messages.Results), Mode=OneWay, FallbackValue=False}"
+              x:Load="{x:Bind s:MessageBarView.AreLog(Messages.Details), Mode=OneWay, FallbackValue=False}"
               Grid.Row="1"
               ItemsSource="{x:Bind Log.Lines}"
               Loaded="OnLogOpened"
@@ -154,5 +155,11 @@
         </DataTemplate>
       </ListView.ItemTemplate>
     </ListView>
+    <HyperlinkButton Grid.Row="2"
+                     Content="{x:Bind s:MessageBarView.NameOfOther(Messages.Details), Mode=OneWay}"
+                     Click="OnOtherDetails"
+                     Padding="8,4"
+                     Margin="-8,10,0,-6"
+                     Visibility="{x:Bind s:MessageBarView.HasOther(Messages.Details, Messages.Results), Mode=OneWay}"/>
   </Grid>
 </UserControl>

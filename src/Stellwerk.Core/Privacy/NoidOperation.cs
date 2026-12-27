@@ -1,6 +1,5 @@
 using System.IO.Compression;
 using System.Text;
-using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Stellwerk.Core.Changes;
 using Stellwerk.Core.Pc;
@@ -15,7 +14,7 @@ namespace Stellwerk.Core.Privacy;
 public sealed partial class NoidOperation(GitHubRelease? release = null) : Operation
 {
     public const string Id = "noid";
-    const string Zip = "zip", Dns = "dns", Mode = "privacy", Session = "session", Start = "start", Result = "verify";
+    const string Zip = "zip", Dns = "dns", Mode = "privacy", Session = "session", Start = "start", Result = "verify", Parts = "parts";
     const string Applying = "apply", Previewing = "preview", Verifying = "verify";
     const int Success = 0, SuccessAfterRestart = 10;
     /// <summary>A script that cannot be opened leaves no code, and PowerShell would report that as success.</summary>
@@ -50,8 +49,20 @@ public sealed partial class NoidOperation(GitHubRelease? release = null) : Opera
         };
     }
 
-    /// <summary>What a check found, as one sentence. Null when this item was no check or did not finish.</summary>
-    public static string? VerifiedSummary(ChangeItem item) => item.Data.GetValueOrDefault(Result) is { } json ? Noid.Summary(json) : null;
+    /// <summary>What a check found. Null when this item was no check or did not finish.</summary>
+    public static NoidCheck? CheckOf(ChangeItem item) => item.Data.GetValueOrDefault(Result) is { } json ? new(json) : null;
+
+    /// <summary>One for each part, or for each number of a check.</summary>
+    public override IReadOnlyList<ItemResult> ResultsOf(ChangeItem item, Direction direction)
+    {
+        if (direction == Direction.Undo) return base.ResultsOf(item, direction);
+        if (CheckOf(item) is { } check) return check.Results;
+        var parts = NoidReport.PartsIn(item.Data.GetValueOrDefault(Parts));
+        return parts.Count > 0 ? [.. parts.Select(NoidReport.ResultOf)] : base.ResultsOf(item, direction);
+    }
+
+    protected override string NameOf(ChangeItem item) => LabelOf(item);
+    protected override string InShort(ChangeItem item, Direction direction) => direction == Direction.Undo ? "as before" : "";
 
     public override string Name => Id;
     public override bool NeedsAdmin(ChangeItem item) => true;
@@ -101,44 +112,36 @@ public sealed partial class NoidOperation(GitHubRelease? release = null) : Opera
         var backup = Noid.SessionsOf(home).Except(before).ToList() is [var single] ? single : null;
         if (backup is not null) item.Data[Session] = backup;
         if (run is not null) Runs.Finish(item.Data[Start], run, backup);
-        item.Message = Judge(result, item.After == Previewing, hasBackup: backup is not null);
+        var report = NoidReport.In(result.Output);
+        if (run is not null && report.PartsAsText is { } parts) item.Data[Parts] = parts;
+        item.Message = Judge(result.ExitCode, report, item.After == Previewing, hasBackup: backup is not null);
     }
 
     /// <summary>What to tell about a run, or null when there is nothing to add. Throws when nothing was done.</summary>
-    internal static string? Judge(ToolResult result, bool isPreview, bool hasBackup)
+    internal static string? Judge(int exitCode, NoidReport report, bool isPreview, bool hasBackup)
     {
-        if (result.ExitCode is Success or SuccessAfterRestart)
+        if (exitCode is Success or SuccessAfterRestart)
             return isPreview ? "Preview finished. Nothing was changed."
-                : result.ExitCode == SuccessAfterRestart ? "Restart Windows to finish."
+                : exitCode == SuccessAfterRestart ? "Restart Windows to finish."
                 : null;
 
-        var report = ResultLine().Match(result.Output) is { Success: true } line ? JsonNode.Parse(line.Groups[1].Value) : null;
-        var status = (string?)report?["status"];
-        // A partial run still changed things and still has a backup, so it has to stay undoable.
-        if (hasBackup)
+        if (!hasBackup)
         {
-            var missing = string.Join(", ", NotApplied(report));
-            return (missing == "" ? $"noid-privacy finished with status {status ?? "unknown"} (code {result.ExitCode})."
-                : $"Not applied: {missing}. The log says why.") + " What was changed can be undone.";
+            var reason = report.Status is null ? "" : $" ({report.Status})";
+            throw new InvalidOperationException($"noid-privacy stopped with code {exitCode}{reason}. See the log above.");
         }
-        var reason = status is null ? "" : $" ({status})";
-        throw new InvalidOperationException($"noid-privacy stopped with code {result.ExitCode}{reason}. See the log above.");
+        // A partial run still changed things and still has a backup, so it has to stay undoable.
+        var missing = string.Join(", ", report.Missing.Select(part => part.Title));
+        return (missing == "" ? $"noid-privacy finished with status {report.Status ?? "unknown"} (code {exitCode})."
+            : $"Not applied: {missing}. The log says why.") + " What was changed can be undone.";
     }
-
-    /// <summary>The titles of the parts that did not work.</summary>
-    static IEnumerable<string> NotApplied(JsonNode? report) =>
-        from module in report?["modules"] as JsonArray ?? []
-        where (bool?)module?["success"] == false
-        let id = (string?)module["name"]
-        select Noid.Modules.FirstOrDefault(known => known.Id == id)?.Title ?? id;
 
     static void Verify(ChangeItem item, string home, StepProgress progress)
     {
         var result = PowerShell($"& {Quote(Path.Combine(home, "Tools", "Verify-Complete-Hardening.ps1"))}", home, progress);
-        if (VerifyLine().Match(result.Output) is not { Success: true } line)
-            throw new InvalidOperationException("The check ended without a result. See the log above.");
-        item.Data[Result] = line.Groups[1].Value.Trim();
-        item.Message = VerifiedSummary(item);
+        item.Data[Result] = NoidCheck.JsonIn(result.Output)
+            ?? throw new InvalidOperationException("The check ended without a result. See the log above.");
+        item.Message = CheckOf(item)!.Summary;
     }
 
     public override void Undo(ChangeItem item, StepProgress progress)
@@ -234,6 +237,4 @@ public sealed partial class NoidOperation(GitHubRelease? release = null) : Opera
     [GeneratedRegex("['\u2018-\u201B]")] private static partial Regex QuoteMark();
     [GeneratedRegex(@"^([A-Za-z0-9._-]+\\)+Backups\\Session_[A-Za-z0-9._-]+\z", RegexOptions.CultureInvariant)]
     private static partial Regex BackupFolder();
-    [GeneratedRegex("NOID_RESULT_JSON=(.+)")] private static partial Regex ResultLine();
-    [GeneratedRegex("NOID_VERIFY_JSON=(.+)")] private static partial Regex VerifyLine();
 }

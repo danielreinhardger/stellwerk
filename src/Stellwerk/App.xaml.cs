@@ -80,6 +80,7 @@ public partial class App : Application
         watch.Begin();
         var engine = new Engine(journal, Operations.All, new UacElevator(data.Plans));
         var worker = new Worker(engine, dialog, messages, log, ui);
+        worker.UndoneFromMessage += () => _ = navigator.ReloadAsync();
         var windowsUpdate = new SharedWindowsUpdate();
         var services = new ServiceDetails(journal, usage);
         var apps = new AppDetails(journal);

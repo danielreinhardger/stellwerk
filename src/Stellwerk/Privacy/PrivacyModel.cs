@@ -55,8 +55,8 @@ public sealed partial class PrivacyModel : Observable, IPage
     {
         if (await PlanAsync(NoidMode.Verify, "Check current protection", Selected()) is not { } check) return;
         await _worker.ApplyAsync(check);
-        if (NoidOperation.VerifiedSummary(check.Items[0]) is { } summary)
-            Protection = summary + " \"Not in place\" includes settings you never asked for.";
+        if (NoidOperation.CheckOf(check.Items[0]) is { } found)
+            Protection = found.Summary + " \"Not in place\" includes settings you never asked for.";
     }
 
     public async Task PreviewAsync()

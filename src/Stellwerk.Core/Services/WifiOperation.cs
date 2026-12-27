@@ -29,6 +29,8 @@ public sealed class WifiOperation(Func<bool>? hasCable = null) : Operation
     public override string? Read(ChangeItem item) => WifiState.Read()?.ToString();
     public override string LabelOf(ChangeItem item) => LabelOf(item.Before, item.After);
 
+    protected override string InShort(ChangeItem item, Direction direction) => StateAfter(item, direction) == Off ? "off" : "on";
+
     public override void Prepare(IReadOnlyList<ChangeItem> items)
     {
         base.Prepare(items);

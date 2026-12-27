@@ -34,6 +34,8 @@ public interface ISearchable
 public interface INavigator
 {
     void Go(PageId page);
+    /// <summary>Reads again what the page on screen shows.</summary>
+    Task ReloadAsync();
     /// <summary>A small mark on the entry in the menu. "" removes it.</summary>
     void SetBadge(PageId page, string text);
 }
@@ -95,6 +97,7 @@ public sealed partial class Navigation : Observable, INavigator
     }
 
     public void Go(PageId page) => Selected = Item(page);
+    public Task ReloadAsync() => Selected?.Page.Model.LoadAsync() ?? Task.CompletedTask;
     public void SetBadge(PageId page, string text) => Item(page).Badge = text;
 
     NavItem Item(PageId page) => Items.Single(i => i.Id == page);

@@ -29,6 +29,9 @@ public sealed partial class WingetOperation : Operation
     public override bool NeedsAdmin(ChangeItem item) => false;
     public override string? Read(ChangeItem item) => Winget.InstalledVersion(item.Target);
 
+    protected override string InShort(ChangeItem item, Direction direction) =>
+        StateAfter(item, direction) is { Length: > 0 } version ? version : "uninstalled";
+
     public override void Prepare(IReadOnlyList<ChangeItem> items)
     {
         if (items.Any(i => i.After == "" && IsOneDrive(i))) OneDrive.MustBeEmpty();

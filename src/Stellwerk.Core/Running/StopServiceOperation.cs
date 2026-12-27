@@ -16,6 +16,8 @@ public sealed class StopServiceOperation : Operation
     public override bool NeedsAdmin(ChangeItem item) => true;
     public override string? Read(ChangeItem item) => null;
 
+    protected override string InShort(ChangeItem item, Direction direction) => "stopped";
+
     public override void Apply(ChangeItem item, StepProgress progress)
     {
         if (new OnDemandServices().Stop(item.Target) is { } user) throw new InvalidOperationException($"In use by {user}.");

@@ -29,5 +29,6 @@ sealed class FakeNavigator : INavigator
     public Dictionary<PageId, string> Badges { get; } = [];
 
     public void Go(PageId page) => Visited.Add(page);
+    public Task ReloadAsync() => Task.CompletedTask;
     public void SetBadge(PageId page, string text) => Badges[page] = text;
 }
