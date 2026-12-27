@@ -195,7 +195,8 @@ public partial class SourceRules
         Assert.Empty(MayUse["Common"]);
         Assert.Equal(["Common"], MayUse["Pc"]);
         Assert.Equal(["Common", "Pc", "Changes"], MayUse["Apps"]);
-        Assert.Equal(MayUse.Keys.Where(part => part != "Running"), MayUse["Running"]);
+        Assert.Equal(MayUse.Keys.Where(part => part is not ("Running" or "Topics")), MayUse["Running"]);
+        Assert.Equal([.. MayUse["Running"], "Running"], MayUse["Topics"]);
     }
 
     [Theory]

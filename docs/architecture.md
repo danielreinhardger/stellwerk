@@ -40,6 +40,7 @@ Stellwerk            the window (WinUI 3)
   Theme.xaml                      the few styles that WinUI does not have
 
 Stellwerk.Core       everything without a window
+  Topics                          what belongs together in several of the folders below, such as telemetry
   Running                         what runs, who uses it, stopping it, the forecast
   Services Settings Apps Updates Privacy     one folder per thing that can be changed
   Changes                         undo records, the engine, administrator rights
@@ -56,6 +57,7 @@ Who may use whom in `Stellwerk.Core`:
 | Changes | Common, Pc |
 | Services, Settings, Apps, Updates, Privacy | Common, Pc, Changes |
 | Running | all of the above |
+| Topics | all of the above |
 
 Each part names the types that it stores as JSON next to them (`ChangesJson`, `SettingsJson` and so on), because a native program cannot look
 at types while it runs. A type without that does not compile.
@@ -252,7 +254,7 @@ Four decisions keep the file small. It was 57 MB once, and a tool against bloat 
 
 Undo records, tasks and choices of every user depend on these, so a test holds them in place:
 
-- the names of operations and their data in undo records (`service`, `wifi`, `printing`, `setting`, `appx`, `winget`, `autostop`,
+- the names of operations and their data in undo records (`service`, `wifi`, `printing`, `task`, `setting`, `appx`, `winget`, `autostop`,
   `afterstart`, `noid`)
 - the ids in `usage.json` (`svc:` and `app:`)
 - the ids in `settings.json`; undo needs the entry

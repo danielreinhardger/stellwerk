@@ -5,7 +5,7 @@ using Stellwerk.Shell;
 
 namespace Stellwerk.Privacy;
 
-/// <summary>Chooses what noid-privacy should protect, and runs it.</summary>
+/// <summary>Turns off whole topics, and chooses what noid-privacy should protect and runs it.</summary>
 public sealed partial class PrivacyModel : Observable, IPage
 {
     readonly Func<Task<string>> _download;
@@ -14,12 +14,14 @@ public sealed partial class PrivacyModel : Observable, IPage
     string _protection = "Not checked yet. The check reads about 700 settings and changes none. Windows asks for approval.";
 
     public PrivacyModel(string cacheFolder, Worker worker, ActivityLog log, bool isManaged = false)
-        : this(() => Task.Run(() => Noid.Release.Download(cacheFolder)), Noid.OtherCopies(), worker, log) => IsManaged = isManaged;
+        : this(() => Task.Run(() => Noid.Release.Download(cacheFolder)), Noid.OtherCopies(), new(worker), worker, log) =>
+        IsManaged = isManaged;
 
     /// <param name="download">Gets the release and returns where the checked file is.</param>
-    internal PrivacyModel(Func<Task<string>> download, IReadOnlyList<NoidCopy> otherCopies, Worker worker, ActivityLog log)
+    internal PrivacyModel(Func<Task<string>> download, IReadOnlyList<NoidCopy> otherCopies, TopicList topics, Worker worker,
+        ActivityLog log)
     {
-        (_download, _worker, _log) = (download, worker, log);
+        (_download, Topics, _worker, _log) = (download, topics, worker, log);
         OtherCopies = string.Join("\n", otherCopies.Select(Describe));
         foreach (var module in Modules) module.PropertyChanged += (_, _) => Raise(nameof(CanStart));
         worker.PropertyChanged += (_, _) =>
@@ -29,6 +31,7 @@ public sealed partial class PrivacyModel : Observable, IPage
         };
     }
 
+    public TopicList Topics { get; }
     public IReadOnlyList<PrivacyModule> Modules { get; } = [.. Noid.Modules.Select(module => new PrivacyModule(module))];
     public string PrivacyLevel { get; set; } = Noid.RecommendedMode;
     public string DnsProvider { get; set; } = Noid.KeepDns;
@@ -45,8 +48,8 @@ public sealed partial class PrivacyModel : Observable, IPage
     /// <summary>Preview and apply need something to do.</summary>
     public bool CanStart => _worker.IsIdle && Modules.Any(module => module.IsSelected);
 
-    /// <summary>Everything is known from the start.</summary>
-    public Task LoadAsync() => Task.CompletedTask;
+    /// <summary>What noid-privacy offers is known from the start.</summary>
+    public Task LoadAsync() => Topics.RefreshAsync();
 
     public async Task CheckAsync()
     {

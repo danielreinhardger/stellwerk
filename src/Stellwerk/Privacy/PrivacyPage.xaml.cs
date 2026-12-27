@@ -29,7 +29,10 @@ public sealed partial class PrivacyPage : UserControl, IScrollable
     void OnLevel(object sender, SelectionChangedEventArgs e) => _model.PrivacyLevel = Noid.PrivacyModes[Level.SelectedIndex];
     void OnDns(object sender, SelectionChangedEventArgs e) => _model.DnsProvider = Noid.DnsProviders[Dns.SelectedIndex];
 
+    internal static string NameOfTurnOff(string title) => $"Turn off {title}";
+
     void OnCredit(object sender, RoutedEventArgs e) => Launcher.Open(Noid.HomePage);
+    async void OnTurnOff(object sender, RoutedEventArgs e) => await _model.Topics.TurnOffAsync(sender.Entry<TopicCard>());
     async void OnCheck(object sender, RoutedEventArgs e) => await _model.CheckAsync();
     async void OnPreview(object sender, RoutedEventArgs e) => await _model.PreviewAsync();
     async void OnApply(object sender, RoutedEventArgs e) => await _model.ApplyAsync();

@@ -15,12 +15,29 @@
         </StackPanel>
       </c:Card>
     </DataTemplate>
+
+    <DataTemplate x:Key="TopicCell" x:DataType="p:TopicCard">
+      <c:Card Glyph="{x:Bind Glyph}" Title="{x:Bind Title}" Detail="{x:Bind Detail}" Details="{x:Bind Details}">
+        <StackPanel Orientation="Horizontal" Spacing="16">
+          <Border Style="{x:Bind c:Show.PillStyle(Tone), Mode=OneWay}" Visibility="{x:Bind c:Show.Text(State), Mode=OneWay}">
+            <TextBlock Text="{x:Bind State, Mode=OneWay}" Style="{x:Bind c:Show.TextStyle(Tone), Mode=OneWay}" TextWrapping="NoWrap"/>
+          </Border>
+          <Button Content="Turn off"
+                  MinWidth="100"
+                  Tag="{x:Bind}"
+                  Click="OnTurnOff"
+                  IsEnabled="{x:Bind CanTurnOff, Mode=OneWay}"
+                  Visibility="{x:Bind c:Show.When(HasMore), Mode=OneWay}"
+                  AutomationProperties.Name="{x:Bind p:PrivacyPage.NameOfTurnOff(Title)}"/>
+        </StackPanel>
+      </c:Card>
+    </DataTemplate>
   </UserControl.Resources>
 
   <ScrollViewer x:Name="Scroller">
     <c:PageColumn>
       <TextBlock Text="Privacy" Style="{StaticResource PageTitle}"/>
-      <TextBlock Text="Runs the official noid-privacy release. It backs up every setting before changing it, and undo restores that backup."
+      <TextBlock Text="Turn off what you do not need, and protect the rest. You can undo all of it under History."
                  Style="{StaticResource Muted}"
                  Margin="0,4,0,16"/>
       <InfoBar IsOpen="{x:Bind _model.IsManaged}"
@@ -29,10 +46,20 @@
                Title="An organisation manages this PC"
                Message="Better leave this page to its administrators. What is changed here can break its rules or lock you out."
                Margin="0,0,0,12"/>
+
+      <TextBlock Text="Turn off in Windows" Style="{StaticResource Section}" Margin="1,0,0,8"/>
+      <ItemsRepeater ItemsSource="{x:Bind c:Show.List(_model.Topics.Cards)}"
+                     ItemTemplate="{StaticResource TopicCell}"
+                     Layout="{StaticResource Rows}"/>
+
+      <TextBlock Text="Protect with noid-privacy" Style="{StaticResource Section}"/>
+      <TextBlock Text="Runs its official release, which backs up every setting before changing it. Undo restores that backup."
+                 Style="{StaticResource Muted}"
+                 Margin="0,0,0,8"/>
       <StackPanel Spacing="4">
         <c:Card Glyph="{x:Bind c:Glyphs.Heart}"
                 Title="noid-privacy by NexusOne23"
-                Detail="All the protection on this page is their work, free and open source (GPL 3.0). Stellwerk only starts it.">
+                Detail="All the protection below is their work, free and open source (GPL 3.0). Stellwerk only starts it.">
           <Button Content="View on GitHub" MinWidth="120" Click="OnCredit"/>
         </c:Card>
         <c:Card Glyph="{x:Bind c:Glyphs.Shield}" Title="Current protection" Detail="{x:Bind _model.Protection, Mode=OneWay}">

@@ -30,7 +30,7 @@ public static partial class Show
     public static Visibility Thing(object? thing) => When(thing is not null);
     public static Visibility NoThing(object? thing) => When(thing is null);
     public static Visibility Unless(bool isTrue) => When(!isTrue);
-    static Visibility When(bool isTrue) => isTrue ? Visibility.Visible : Visibility.Collapsed;
+    public static Visibility When(bool isTrue) => isTrue ? Visibility.Visible : Visibility.Collapsed;
 
     public static bool Not(bool isTrue) => !isTrue;
     public static string OnOff(bool isOn) => isOn ? "On" : "Off";

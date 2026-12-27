@@ -4,6 +4,7 @@ using Stellwerk.Core.Privacy;
 using Stellwerk.Core.Running;
 using Stellwerk.Core.Services;
 using Stellwerk.Core.Settings;
+using Stellwerk.Core.Topics;
 
 namespace Stellwerk.Core;
 
@@ -15,6 +16,7 @@ public static class Operations
         new ServiceOperation(),
         new WifiOperation(),
         new PrintOperation(),
+        new TaskOperation(),
         new SettingOperation(),
         new StoreAppOperation(),
         new WingetOperation(),

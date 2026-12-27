@@ -22,7 +22,8 @@ public sealed class PrivacyModelTests : IDisposable
 
     public void Dispose() => _shell.Dispose();
 
-    PrivacyModel CreateModel(params NoidCopy[] copies) => new(() => Task.FromResult(_download()), copies, _shell.Worker, _shell.Log);
+    PrivacyModel CreateModel(params NoidCopy[] copies) =>
+        new(() => Task.FromResult(_download()), copies, new(_shell.Worker, () => []), _shell.Worker, _shell.Log);
 
     void Select(params string[] ids)
     {

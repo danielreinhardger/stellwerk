@@ -59,5 +59,33 @@
   ] },
   {"id": "end-task", "recommended": true, "title": "End task in the taskbar menu", "what": "Right-click an app in the taskbar to end it at once when it hangs.", "group": "Comfort", "glyph": "E711", "values": [
     {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarDeveloperSettings", "name": "TaskbarEndTask", "data": "dword:1"}
+  ] },
+  {"id": "telemetry", "title": "As little telemetry as Windows allows", "what": "No optional diagnostic data, no feedback requests, no reports about how you use programs.", "group": "Privacy", "glyph": "E9D9", "effect": "Windows Home and Pro still send what Microsoft calls required. Windows Settings then says that some of this is managed by an organisation.", "values": [
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\DataCollection", "name": "AllowTelemetry", "data": "dword:0"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\DataCollection", "name": "DoNotShowFeedbackNotifications", "data": "dword:1"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\DataCollection", "name": "LimitDiagnosticLogCollection", "data": "dword:1"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\DataCollection", "name": "LimitDumpCollection", "data": "dword:1"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\DataCollection", "name": "AllowDeviceNameInTelemetry", "data": "dword:0"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\AppCompat", "name": "AITEnable", "data": "dword:0"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\AppCompat", "name": "DisableInventory", "data": "dword:1"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\SQMClient\\Windows", "name": "CEIPEnable", "data": "dword:0"},
+    {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Privacy", "name": "TailoredExperiencesWithDiagnosticDataEnabled", "data": "dword:0"}
+  ] },
+  {"id": "program-telemetry", "title": "No telemetry from Office and Visual Studio", "what": "Office sends no diagnostic data, and Visual Studio only what Microsoft calls required.", "group": "Privacy", "glyph": "E9D9", "effect": "Takes effect the next time they start.", "values": [
+    {"key": "HKCU\\Software\\Policies\\Microsoft\\office\\common\\clienttelemetry", "name": "sendtelemetry", "data": "dword:3"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\VisualStudio\\SQM", "name": "OptIn", "data": "dword:0"}
+  ] },
+  {"id": "phone-contacts", "title": "Apps cannot use contacts, calls and messages", "what": "Store apps get no access to contacts, call history, phone calls and messages, and this PC cannot be linked to a phone.", "group": "Privacy", "glyph": "E779", "effect": "Applies to apps from the Store. Desktop programs do not ask Windows for this.", "values": [
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\AppPrivacy", "name": "LetAppsAccessContacts", "data": "dword:2"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\AppPrivacy", "name": "LetAppsAccessCallHistory", "data": "dword:2"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\AppPrivacy", "name": "LetAppsAccessPhone", "data": "dword:2"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\AppPrivacy", "name": "LetAppsAccessMessaging", "data": "dword:2"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\System", "name": "EnableMmx", "data": "dword:0"}
+  ] },
+  {"id": "location", "title": "No location", "what": "Neither Windows nor apps nor websites can ask where this PC is.", "group": "Privacy", "glyph": "E81D", "effect": "Websites can still guess the area from your internet address.", "values": [
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\LocationAndSensors", "name": "DisableLocation", "data": "dword:1"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\LocationAndSensors", "name": "DisableWindowsLocationProvider", "data": "dword:1"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\LocationAndSensors", "name": "DisableLocationScripting", "data": "dword:1"},
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\AppPrivacy", "name": "LetAppsAccessLocation", "data": "dword:2"}
   ] }
 ]
