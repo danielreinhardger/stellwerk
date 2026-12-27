@@ -8,7 +8,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- News about a package must not break a build that worked yesterday. -->
     <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
-    <Version>0.3.2</Version>
+    <Version>0.3.3</Version>
     <Authors>danielreinhardger</Authors>
     <Copyright>Copyright (c) 2026 danielreinhardger</Copyright>
     <RepositoryUrl>https://github.com/danielreinhardger/stellwerk</RepositoryUrl>

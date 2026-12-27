@@ -117,7 +117,7 @@ public sealed partial class RunningList(
         }
         StopAllText = _stopsSeveral ? "Stopping…" : Idle.Count > 1 ? $"Stop all {Idle.Count}" : "";
         CanStopAll = !Idle.Any(r => r.IsStopping);
-        InUseTitle = InUse.Count > 0 ? $"In use right now ({InUse.Count})" : "";
+        InUseTitle = InUse.Count > 0 ? $"In use or left alone ({InUse.Count})" : "";
         OthersTitle = Others.Count > 0 ? $"Other background programs ({Others.Count})" : "";
     }
 

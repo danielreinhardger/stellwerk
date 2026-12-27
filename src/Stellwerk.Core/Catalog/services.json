@@ -36,7 +36,7 @@
     { "name": "EABackgroundService", "target": "Manual", "recommended": true, "title": "EA background service", "for": "Background part of the EA app.", "back": "Starts again with the EA app.", "glyph": "E7FC", "lose": "Nothing. The EA app starts it.",
       "idle": { "processes": ["EADesktop", "EALauncher", "EALocalHostSvc", "Origin", "EAAntiCheat.GameService", "EAAntiCheat.GameServiceLauncher"] } },
     { "name": "InstallService", "target": "Manual", "recommended": true, "picture": "appx:Microsoft.WindowsStore_8wekyb3d8bbwe", "for": "Installs and updates Store apps.", "back": "Starts again when the Store needs it.", "glyph": "E719", "lose": "Nothing. The Microsoft Store starts it.",
-      "idle": { "processes": ["WinStore.App", "winget", "WindowsPackageManagerServer", "AppInstallerCLI"] } }
+      "stays": "Crashes when it is stopped, so Stellwerk leaves it alone." }
   ],
   "keep": [
     { "name": "LanmanServer", "why": "Shares your folders and printers with other devices. Some programs switch it back on." },

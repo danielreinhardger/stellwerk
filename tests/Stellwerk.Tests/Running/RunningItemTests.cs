@@ -13,7 +13,7 @@ public class RunningItemTests
     {
         Assert.Equal("Refuses to stop. It ends at the next restart.", Item(RunState.Fixed).Why);
         Assert.Equal("Working right now", Item(RunState.InUse).Why);
-        Assert.Equal("It or another service in the same process is working right now", (Item(RunState.InUse) with { SharedWith = 1 }).Why);
+        Assert.Equal("It crashes.", (Item(RunState.Fixed) with { Stays = "It crashes." }).Why);
         Assert.Equal("Used by Windows Scan", Item(RunState.InUse, new("Windows Scan", null)).Why);
         Assert.Null(Item(RunState.Idle).Why);
         Assert.Null(Item(RunState.Unknown).Why);

@@ -38,7 +38,7 @@ public class RunningListTests
         Assert.Equal(["idle"], list.Idle.Select(r => r.Title));
         Assert.Equal(["used", "fixed"], list.InUse.Select(r => r.Title));
         Assert.Equal(["other"], list.Others.Select(r => r.Title));
-        Assert.Equal(("In use right now (2)", "Other background programs (1)"), (list.InUseTitle, list.OthersTitle));
+        Assert.Equal(("In use or left alone (2)", "Other background programs (1)"), (list.InUseTitle, list.OthersTitle));
     }
 
     [Fact]

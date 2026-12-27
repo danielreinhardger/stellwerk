@@ -41,6 +41,14 @@ public class ServiceCatalogTests
         });
     }
 
+    /// <summary>One that is never stopped has to say why, and one that says so must not be stopped.</summary>
+    [Fact]
+    public void A_service_that_stays_says_why()
+    {
+        Assert.EndsWith("so Stellwerk leaves it alone.", Catalog.RuleFor("InstallService")!.Stays);
+        Assert.DoesNotContain(Catalog.OnDemand, rule => rule.Stays is not null);
+    }
+
     /// <summary>Any user may have these stopped without an approval, and must not cut others off from the network with that.</summary>
     [Theory]
     [InlineData("hns")]

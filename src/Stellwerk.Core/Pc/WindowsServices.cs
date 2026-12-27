@@ -112,9 +112,10 @@ public static class WindowsServices
         return true;
     }
 
-    /// <summary>False when it is still running afterwards.</summary>
+    /// <summary>False when it is still running afterwards. One that shares its process is left to the next restart.</summary>
     internal static bool Stop(string service)
     {
+        if (ServiceTable.SharesProcess(ServiceTable.Read(), [service, .. Dependents(service)])) return false;
         var stopped = true;
         foreach (var instance in Instances(service).Where(s => s.Status != ServiceControllerStatus.Stopped))
         {

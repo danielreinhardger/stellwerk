@@ -21,8 +21,10 @@ public sealed record IdleRule(string[]? Processes = null, string[]? Modules = nu
 /// <param name="For">What it is for.</param>
 /// <param name="Back">When it starts again after it was stopped.</param>
 /// <param name="Picture">"appx:" plus a package family, or a file with an icon.</param>
+/// <param name="Stays">Why it is never stopped, only kept from starting, as a sentence.</param>
 public sealed record ServiceRule(string Name, string Target, string Lose, bool Recommended = false, IdleRule? Idle = null,
-    string? For = null, string? Back = null, string? Glyph = null, string? Title = null, string? Picture = null)
+    string? For = null, string? Back = null, string? Glyph = null, string? Title = null, string? Picture = null,
+    string? Stays = null)
 {
     /// <summary>A disabled service starts even less often than the list asks for, so it is never set back to manual.</summary>
     public bool IsMetBy(string startType) => startType == Target || startType == StartType.Disabled;

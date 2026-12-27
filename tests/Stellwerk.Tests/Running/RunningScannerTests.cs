@@ -35,6 +35,14 @@ public class RunningScannerTests
             i => Assert.InRange(i.SharedWith, 0, running[i.Processes[0].Pid].Count() + 2));       // some come and go meanwhile
     }
 
+    /// <summary>Once, eleven services of Windows went down together right after Stellwerk had stopped others.</summary>
+    [Fact]
+    public void Never_offers_a_service_that_shares_its_process()
+    {
+        var shared = LookTwice().Items.Where(i => i.SharedWith > 0);
+        Assert.All(shared, i => Assert.Contains(i.State, new[] { RunState.InUse, RunState.Fixed }));
+    }
+
     [Fact]
     public void Counts_like_task_manager()
     {

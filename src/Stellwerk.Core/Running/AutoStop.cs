@@ -38,9 +38,10 @@ public static class AutoStop
     {
         using var notes = Registry.LocalMachine.CreateSubKey(NotesKey);
         var (table, running) = (ProcessTable.Read(), ServiceTable.Read());
+        var alone = running.FindAll(s => !ServiceTable.SharesProcess(running, s.Name));
         foreach (var rule in ServiceCatalog.Default.OnDemand)
         {
-            try { Check(rule, running.Find(s => s.Name.Equals(rule.Name, StringComparison.OrdinalIgnoreCase)), table, notes); }
+            try { Check(rule, alone.Find(s => s.Name.Equals(rule.Name, StringComparison.OrdinalIgnoreCase)), table, notes); }
             catch (Exception e) when (e is InvalidOperationException or Win32Exception)
             {
                 /* not installed, just ended or refused: the next pass looks again */

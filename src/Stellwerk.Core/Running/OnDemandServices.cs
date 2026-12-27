@@ -10,6 +10,8 @@ public sealed class OnDemandServices
 {
     static readonly TimeSpan Patience = TimeSpan.FromSeconds(20), Watching = TimeSpan.FromSeconds(1), Fresh = TimeSpan.FromSeconds(2);
 
+    public const string Shared = "Shares its process with other services, so Stellwerk leaves it alone.";
+
     ActivityMonitor _activity = new();
     DateTime _watched;
 
@@ -31,6 +33,7 @@ public sealed class OnDemandServices
     {
         var rule = RuleFor(service);
         if (Running(rule) is null) return null;
+        if (ServiceTable.SharesProcess(ServiceTable.Read(), rule.Name)) throw new InvalidOperationException(Shared);
         Watch();
         if (Running(rule) is not { } running) return null;
         if (WindowsServices.StartTypeOf(rule.Name) == StartType.Disabled)

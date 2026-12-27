@@ -66,6 +66,7 @@ public sealed class RunningScanner
     {
         if (table.Find(service.Pid) is not { } process) return null;
         var user = _users.GetValueOrDefault(rule.Name);
+        var isShared = ServiceTable.SharesProcess(running, service.Name);
         return new()
         {
             Id = RunningItem.IdOfService(rule.Name),
@@ -73,8 +74,11 @@ public sealed class RunningScanner
             Service = rule.Name,
             Name = rule.Title ?? service.Display,
             State = rule.Idle is null || !service.CanStop ? RunState.Fixed
-                : user is not null || _activity.IsBusy(process) ? RunState.InUse
+                : user is not null ? RunState.InUse
+                : isShared ? RunState.Fixed
+                : _activity.IsBusy(process) ? RunState.InUse
                 : RunState.Idle,
+            Stays = rule.Stays ?? (isShared ? OnDemandServices.Shared : null),
             Processes = [process],
             SharedWith = running.Count(s => s.Pid == service.Pid) - 1,
             What = rule.For ?? rule.Lose,

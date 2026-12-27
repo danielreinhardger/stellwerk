@@ -8,7 +8,7 @@ public enum RunState
     Idle,
     /// <summary>Another program uses it, or it is busy itself.</summary>
     InUse,
-    /// <summary>Windows does not let anyone stop it before the next restart.</summary>
+    /// <summary>It refuses to stop, or something would go wrong.</summary>
     Fixed,
     /// <summary>Not on Stellwerk's list, so only the user can judge.</summary>
     Unknown,
@@ -46,6 +46,9 @@ public sealed record RunningItem
     /// <summary>It does not come back by itself, or someone may have started it on purpose.</summary>
     public bool AsksFirst => Rule is { App: true } or { Ask: true };
 
+    /// <summary>Why it is left alone, as a sentence. Null when it refuses to stop, or when it can be stopped.</summary>
+    public string? Stays { get; init; }
+
     /// <summary>What it is for.</summary>
     public string What { get; init; } = "";
     /// <summary>When it returns after it was stopped.</summary>
@@ -67,9 +70,9 @@ public sealed record RunningItem
     /// <summary>Why it cannot be stopped, as a sentence. Null when it can.</summary>
     public string? Why => State switch
     {
-        RunState.Fixed => "Refuses to stop. It ends at the next restart.",
+        RunState.Fixed => Stays ?? "Refuses to stop. It ends at the next restart.",
         RunState.InUse when By is not null => $"Used by {By.Name}",
-        RunState.InUse => SharedWith > 0 ? "It or another service in the same process is working right now" : "Working right now",
+        RunState.InUse => "Working right now",
         _ => null,
     };
 

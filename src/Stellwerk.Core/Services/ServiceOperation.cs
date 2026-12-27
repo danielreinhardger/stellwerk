@@ -40,10 +40,13 @@ public sealed class ServiceOperation : Operation
         CheckStartType(item.Target, item.After!, isUndo: false);
         var isInForce = SetStartType(item.Target, item.After!);
         if (Read(item) != item.After) throw new InvalidOperationException("Windows did not accept the new start type.");
-        if (!StartType.IsAutomatic(item.After!) && !WindowsServices.Stop(item.Target))
+        if (!StartType.IsAutomatic(item.After!) && !Stop(item.Target))
             item.Message = "Start type is set, but it is still running. It takes effect at the next restart.";
         else if (!isInForce) item.Message = AfterRestart;
     }
+
+    static bool Stop(string service) =>
+        (ServiceCatalog.Default.RuleFor(service)?.Stays is null || !WindowsServices.IsRunning(service)) && WindowsServices.Stop(service);
 
     static bool SetStartType(string service, string startType) =>
         WindowsServices.SetStartType(service, startType, evenIfRefused: ServiceCatalog.Default.RuleFor(service) is not null);
