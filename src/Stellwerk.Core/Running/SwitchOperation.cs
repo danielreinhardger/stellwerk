@@ -2,7 +2,7 @@ using Stellwerk.Core.Changes;
 
 namespace Stellwerk.Core.Running;
 
-/// <summary>Turns something on or off that then runs by itself, as a scheduled task. Before/After = "on" or "off".</summary>
+/// <summary>Turns something on or off that then runs by itself. Before/After = "on" or "off".</summary>
 public abstract class SwitchOperation : Operation
 {
     protected const string On = "on", Off = "off";
@@ -26,6 +26,6 @@ public abstract class SwitchOperation : Operation
     void Set(ChangeItem item, bool on)
     {
         Turn(item, on);
-        if (IsOn(item) != on) throw new InvalidOperationException("Windows did not accept the scheduled task.");
+        if (IsOn(item) != on) throw new InvalidOperationException($"Windows did not turn it {(on ? On : Off)}.");
     }
 }

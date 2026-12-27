@@ -22,7 +22,8 @@ public class HomeModelTests
         var hints = new HintList(journal, new SharedWindowsUpdate(() => new([], false, "")), dialog, _navigator, () => []);
         var running = new RunningList(new FakeStopper().StopAsync, _ => [], messages, log, dialog);
         var noNotes = new StartNotes(new(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName())));
-        _home = new HomeModel(_pc, running, new AfterStartSwitch(worker, noNotes), new AutoStopSwitch(worker), hints, _navigator);
+        _home = new HomeModel(_pc, running, new PrintSwitch(worker), new AfterStartSwitch(worker, noNotes),
+            new AutoStopSwitch(worker), hints, _navigator);
     }
 
     [Fact]

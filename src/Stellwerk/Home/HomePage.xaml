@@ -186,6 +186,16 @@
         </Expander>
       </StackPanel>
 
+      <TextBlock Text="Only when you need it" Style="{StaticResource Section}"/>
+      <c:Card Glyph="{x:Bind c:Glyphs.Printer}" Title="Printing" Detail="{x:Bind _model.Printing.Text, Mode=OneWay}">
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <TextBlock Text="{x:Bind c:Show.OnOff(_model.Printing.IsOn), Mode=OneWay}" Style="{StaticResource SwitchState}"/>
+          <ToggleSwitch IsOn="{x:Bind _model.Printing.IsOn, Mode=TwoWay}"
+                        Style="{StaticResource CardSwitch}"
+                        AutomationProperties.Name="Printing"/>
+        </StackPanel>
+      </c:Card>
+
       <TextBlock Text="Let Stellwerk do it" Style="{StaticResource Section}"/>
       <StackPanel Spacing="4">
         <c:Card Glyph="{x:Bind c:Glyphs.Power}"

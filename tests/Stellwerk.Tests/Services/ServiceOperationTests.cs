@@ -33,15 +33,15 @@ public class ServiceOperationTests
     /// <summary>None of the names exist or can be changed without administrator rights, so nothing happens on this PC.</summary>
     [Theory]
     [InlineData("disk", "This is a driver.")]
-    [InlineData("Spooler", "only disables services that are on its list")]
+    [InlineData("Themes", "only disables services that are on its list")]
     [InlineData("WlanSvc", "Windows needs this service")]
     public void Refuses_to_disable_what_nobody_was_offered(string service, string reason) =>
         AssertRefused(service, StartType.Disabled, reason);
 
     /// <summary>One approval that looks harmless could turn on services such as remote access to the registry.</summary>
     [Theory]
-    [InlineData("Spooler", StartType.Manual, "not on Stellwerk's list")]
-    [InlineData("Spooler", StartType.Automatic, "not on Stellwerk's list")]
+    [InlineData("Themes", StartType.Manual, "not on Stellwerk's list")]
+    [InlineData("Themes", StartType.Automatic, "not on Stellwerk's list")]
     [InlineData("seclogon", StartType.Automatic, "not on Stellwerk's list")]
     [InlineData("nsi", StartType.Manual, "Windows needs")]                      // Windows would stop Dhcp and others with it
     [InlineData("webthreatdefusersvc\\", StartType.Manual, "does not exist")]    // the registry would ignore the backslash

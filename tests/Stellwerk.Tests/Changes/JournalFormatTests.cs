@@ -189,7 +189,7 @@ public class JournalFormatTests : TemporaryFolder
     [Fact]
     public void Names_of_operations_stay() =>
         Assert.Equal(
-            ["afterstart", "appx", "autostop", "noid", "service", "setting", "stopservice", "wifi", "winget"],
+            ["afterstart", "appx", "autostop", "noid", "printing", "service", "setting", "stopservice", "wifi", "winget"],
             Operations.All.Select(o => o.Name).Order(StringComparer.Ordinal));
 
     /// <summary>What the pages plan today has to be what they planned then, or old and new records would not meet.</summary>

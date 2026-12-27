@@ -92,7 +92,8 @@ public partial class App : Application
                 var running = new RunningList(stopper.StopAsync, new RunningDetails(services, usage).Of, messages, log, dialog);
                 var hints = new HintList(journal, windowsUpdate, dialog, navigator);
                 var afterStart = new AfterStartSwitch(worker, new StartNotes(data));
-                var model = new HomeModel(watch, running, afterStart, new AutoStopSwitch(worker), hints, navigator);
+                var (printing, autoStop) = (new PrintSwitch(worker), new AutoStopSwitch(worker));
+                var model = new HomeModel(watch, running, printing, afterStart, autoStop, hints, navigator);
                 return new(model, () => new HomePage(model));
             }),
             new(PageId.Services, "Services", Glyphs.Services, () => List(new ServiceList(journal, services, isManaged))),

@@ -4,7 +4,7 @@ using Stellwerk.Shell;
 
 namespace Stellwerk.Home;
 
-/// <summary>A switch for something that runs by itself. Whatever is tried, it ends up in the state the PC reports.</summary>
+/// <summary>A switch for something that keeps running. Whatever is tried, it ends up in the state the PC reports.</summary>
 public abstract partial class TaskSwitch(Worker worker) : Observable
 {
     bool _isOn;

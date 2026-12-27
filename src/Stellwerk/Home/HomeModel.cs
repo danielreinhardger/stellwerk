@@ -4,14 +4,15 @@ using Stellwerk.Shell;
 namespace Stellwerk.Home;
 
 /// <summary>Looks at the PC again and again, and hands what it finds to the parts of the page.</summary>
-public sealed class HomeModel(IPcWatch pc, RunningList running, AfterStartSwitch afterStart, AutoStopSwitch autoStop, HintList hints,
-    INavigator navigator) : IPage
+public sealed class HomeModel(IPcWatch pc, RunningList running, PrintSwitch printing, AfterStartSwitch afterStart, AutoStopSwitch autoStop,
+    HintList hints, INavigator navigator) : IPage
 {
     bool _isLooking, _isOutdated;
     bool _canSleepDeeply = true;
 
     public Dashboard Dashboard { get; } = new();
     public RunningList Running => running;
+    public PrintSwitch Printing => printing;
     public AfterStartSwitch AfterStart => afterStart;
     public AutoStopSwitch AutoStop => autoStop;
     public HintList Hints => hints;
@@ -20,7 +21,7 @@ public sealed class HomeModel(IPcWatch pc, RunningList running, AfterStartSwitch
     {
         pc.LookDeeplyNext();
         await RefreshAsync();
-        await Task.WhenAll(afterStart.RefreshAsync(), autoStop.RefreshAsync());
+        await Task.WhenAll(printing.RefreshAsync(), afterStart.RefreshAsync(), autoStop.RefreshAsync());
         await hints.LookAsync(_canSleepDeeply);
     }
 

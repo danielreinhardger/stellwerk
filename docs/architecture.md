@@ -252,7 +252,7 @@ Four decisions keep the file small. It was 57 MB once, and a tool against bloat 
 
 Undo records, tasks and choices of every user depend on these, so a test holds them in place:
 
-- the names of operations and their data in undo records (`service`, `wifi`, `setting`, `appx`, `winget`, `autostop`,
+- the names of operations and their data in undo records (`service`, `wifi`, `printing`, `setting`, `appx`, `winget`, `autostop`,
   `afterstart`, `noid`)
 - the ids in `usage.json` (`svc:` and `app:`)
 - the ids in `settings.json`; undo needs the entry

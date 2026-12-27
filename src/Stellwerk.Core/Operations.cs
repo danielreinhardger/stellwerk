@@ -14,6 +14,7 @@ public static class Operations
     [
         new ServiceOperation(),
         new WifiOperation(),
+        new PrintOperation(),
         new SettingOperation(),
         new StoreAppOperation(),
         new WingetOperation(),
