@@ -7,7 +7,7 @@ namespace Stellwerk.Core.Topics;
 /// Something that Windows does in several places at once, such as telemetry. Except for the tasks, its parts are on the other lists.
 /// </summary>
 /// <param name="Lose">What no longer works without it.</param>
-/// <param name="Apps">Names of packages in apps.json. Only these can be uninstalled.</param>
+/// <param name="Apps">Packages and programs in apps.json. Only these can be uninstalled.</param>
 /// <param name="Services">Names in services.json.</param>
 /// <param name="Tasks">Scheduled tasks of Windows, with their folders.</param>
 /// <param name="Settings">Ids in settings.json.</param>

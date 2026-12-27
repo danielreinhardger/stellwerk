@@ -21,7 +21,7 @@ public class TopicCatalogTests
     [Fact]
     public void Every_topic_is_complete()
     {
-        Assert.Equal(["telemetry", "phone-contacts", "location"], TopicCatalog.Topics.Select(t => t.Id));
+        Assert.Equal(["telemetry", "phone-contacts", "location", "onedrive"], TopicCatalog.Topics.Select(t => t.Id));
         Assert.All(TopicCatalog.Topics, topic =>
         {
             Assert.NotEmpty(topic.Settings);
@@ -43,7 +43,7 @@ public class TopicCatalogTests
     public void Reading_this_PC_finds_parts_and_changes_nothing()
     {
         var topics = TopicCatalog.Topics;
-        var parts = topics.Select(topic => TopicReport.Read(topic, [])).ToList();
+        var parts = topics.Select(topic => TopicReport.Read(topic, [], [])).ToList();
         Assert.All(parts, found => Assert.NotEmpty(found));
         Assert.DoesNotContain(parts[0], part => part.Kind == PartKind.App);
         Assert.All(parts.SelectMany(p => p), part => Assert.NotEmpty(part.Plan().Label));
@@ -54,9 +54,20 @@ public class TopicCatalogTests
     {
         var topic = TopicCatalog.Topics.Single(t => t.Id == "phone-contacts");
         StoreApp App(string name) => new(name, name + "_8wekyb3d8bbwe", "1.0", AppCatalog.RuleFor(name), null, null, null);
-        var apps = TopicReport.Read(topic, [App("Microsoft.YourPhone"), App("Microsoft.OutlookForWindows"), App("Contoso.Phone")])
+        StoreApp[] installed = [App("Microsoft.YourPhone"), App("Microsoft.OutlookForWindows"), App("Contoso.Phone")];
+        var apps = TopicReport.Read(topic, installed, ["Microsoft OneDrive"])
             .Where(part => part.Kind == PartKind.App).ToList();
         var app = Assert.Single(apps);
         Assert.Equal(("Microsoft.YourPhone", false, "appx"), (app.Title, app.IsOff, app.Plan().Op));
+    }
+
+    [Fact]
+    public void OneDrive_is_a_desktop_program_and_goes_through_winget()
+    {
+        var topic = TopicCatalog.Topics.Single(t => t.Id == "onedrive");
+        Assert.DoesNotContain(TopicReport.Read(topic, [], ["Contoso"]), part => part.Kind == PartKind.App);
+        var app = TopicReport.Read(topic, [], ["Contoso", "Microsoft OneDrive"]).Single(part => part.Kind == PartKind.App);
+        var item = app.Plan();
+        Assert.Equal(("OneDrive", "winget", OneDrive.WingetId, ""), (app.Title, item.Op, item.Target, item.After));
     }
 }

@@ -3,10 +3,12 @@ using Stellwerk.Core.Common;
 
 namespace Stellwerk.Core.Apps;
 
-/// <summary>A Store app that many people do not need.</summary>
+/// <summary>An app that many people do not need.</summary>
+/// <param name="Package">The name of its package in the Store. For a desktop program, its winget id.</param>
 /// <param name="Recommended">Only for apps that keep nothing of the user and can be brought back.</param>
 /// <param name="StoreId">Where to get it back. Null when the Store does not offer it.</param>
-public sealed record AppRule(string Package, string Label, string Why, string? StoreId, bool Recommended = false);
+/// <param name="Program">What a desktop program is called in Windows' list of installed programs. Null for apps from the Store.</param>
+public sealed record AppRule(string Package, string Label, string Why, string? StoreId, bool Recommended = false, string? Program = null);
 
 [JsonSourceGenerationOptions(WriteIndented = true, PropertyNameCaseInsensitive = true, UseStringEnumConverter = true)]
 [JsonSerializable(typeof(List<AppRule>))]

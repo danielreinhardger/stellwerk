@@ -40,6 +40,7 @@ public sealed class TopicList
     static List<(Topic, IReadOnlyList<TopicPart>)> ReadThisPc()
     {
         var installed = StoreApps.Removable();
-        return [.. TopicCatalog.Topics.Select(topic => (topic, TopicReport.Read(topic, installed)))];
+        var programs = DesktopPrograms.Read().Names;
+        return [.. TopicCatalog.Topics.Select(topic => (topic, TopicReport.Read(topic, installed, programs)))];
     }
 }

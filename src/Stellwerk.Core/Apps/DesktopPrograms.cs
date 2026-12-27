@@ -17,6 +17,8 @@ public sealed partial class DesktopPrograms(IReadOnlyList<DesktopProgram> all)
         (Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Uninstall"),
     ];
 
+    public IReadOnlyCollection<string> Names { get; } = all.Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
     public static DesktopPrograms Read() => new([.. Places.SelectMany(place => Read(place.Root, place.Path))]);
 
     static IEnumerable<DesktopProgram> Read(RegistryKey root, string path)

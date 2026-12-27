@@ -31,6 +31,7 @@ public sealed partial class WingetOperation : Operation
 
     public override void Prepare(IReadOnlyList<ChangeItem> items)
     {
+        if (items.Any(i => i.After == "" && IsOneDrive(i))) OneDrive.MustBeEmpty();
         var installed = (items.Count >= WorthOneList ? Winget.Installed() : []).ToLookup(r => r.Id, StringComparer.OrdinalIgnoreCase);
         foreach (var item in items)
         {
@@ -60,13 +61,17 @@ public sealed partial class WingetOperation : Operation
     static string[] Upgrade(string id) => ["upgrade", "--id", id, .. Quietly, "--accept-package-agreements", "--include-unknown"];
     static string[] Replace(string id, string version) => [.. Install(id), "--version", version, "--force"];
 
+    static bool IsOneDrive(ChangeItem item) => item.Target.Equals(OneDrive.WingetId, StringComparison.OrdinalIgnoreCase);
+
     static void Remove(ChangeItem item, StepProgress progress)
     {
+        var synced = IsOneDrive(item) ? OneDrive.SyncedFolders() : null;
         progress.Now("Removing");
         if (!Finish(item, Winget.Run(["uninstall", "--id", item.Target, .. Quietly], progress.Log))) return;
         // Many uninstallers hand over to a copy of themselves, so winget reports success while they are still at work.
         if (!Wait.Until(() => Winget.InstalledVersion(item.Target) == "", PatienceWithUninstallers))
             throw new InvalidOperationException("It is still installed. Its uninstaller may have been cancelled.");
+        if (synced is not null) OneDrive.RemoveTraces(synced);
     }
 
     /// <summary>Installs a version, or the current one when that is no longer offered or was never known.</summary>

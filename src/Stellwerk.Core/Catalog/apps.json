@@ -1,5 +1,6 @@
 [
   { "package": "Microsoft.Windows.DevHome", "label": "Dev Home / Windows Advanced Settings", "why": "Dev Home was discontinued, and the Store now offers Windows Advanced Settings under the same package. Remove it if you use neither.", "storeId": "9N8MHTPHNGVV" },
+  { "package": "Microsoft.OneDrive", "program": "Microsoft OneDrive", "label": "OneDrive", "why": "Microsoft's online storage. Files that are only online can then only be opened at onedrive.com.", "storeId": null },
   { "package": "Microsoft.OutlookForWindows", "label": "Outlook (new)", "why": "Web-based Outlook. Classic Outlook from Office is separate and stays.", "storeId": "9NRX63209R7B" },
   { "package": "MicrosoftWindows.CrossDevice", "label": "Cross Device Experience Host", "why": "Links phones to Windows. Phone Link needs it.", "storeId": "9NTXGKQ8P7N0" },
   { "package": "Microsoft.YourPhone", "label": "Phone Link", "why": "Only useful if you connect your phone to the PC.", "storeId": "9NMPJ99VJBWV" },

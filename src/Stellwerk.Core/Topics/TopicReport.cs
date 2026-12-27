@@ -19,15 +19,20 @@ public static class TopicReport
 {
     /// <summary>What this Windows does not have is left out, also apps that are not installed.</summary>
     /// <param name="installed">The Store apps of this user.</param>
-    public static IReadOnlyList<TopicPart> Read(Topic topic, IReadOnlyList<StoreApp> installed) =>
+    /// <param name="programs">The names of the desktop programs. Asking winget would take a second.</param>
+    public static IReadOnlyList<TopicPart> Read(Topic topic, IReadOnlyList<StoreApp> installed, IReadOnlyCollection<string> programs) =>
     [
         .. installed.Where(app => app.Rule is { } rule && topic.Apps.Contains(rule.Package)).Select(Of),
+        .. AppCatalog.Rules.Where(rule => topic.Apps.Contains(rule.Package) && programs.Contains(rule.Program)).Select(OfProgram),
         .. topic.Services.Select(OfService).OfType<TopicPart>(),
         .. topic.Tasks.Select(OfTask).OfType<TopicPart>(),
         .. SettingCatalog.Rules.Where(rule => topic.Settings.Contains(rule.Id)).Select(Of),
     ];
 
     static TopicPart Of(StoreApp app) => new(PartKind.App, app.Label, "Installed", IsOff: false, () => StoreAppOperation.PlanRemoval(app));
+
+    static TopicPart OfProgram(AppRule rule) =>
+        new(PartKind.App, rule.Label, "Installed", IsOff: false, () => WingetOperation.PlanRemoval(rule.Package, rule.Label));
 
     static TopicPart? OfService(string name) => ServiceReport.Find(name) is not { } service ? null
         : new(PartKind.Service, service.Display, service.Start, service.Start == StartType.Disabled,

@@ -37,5 +37,12 @@
     "apps": ["Microsoft.WindowsMaps"],
     "services": ["lfsvc"],
     "tasks": [],
-    "settings": ["location"] }
+    "settings": ["location"] },
+  { "id": "onedrive", "title": "OneDrive", "glyph": "E753",
+    "what": "Microsoft's online storage. Windows installs it for every user, and it can come back with a new version.",
+    "lose": "Files that are only online can then only be opened at onedrive.com. What is already on this PC stays in the OneDrive folder.",
+    "apps": ["Microsoft.OneDrive"],
+    "services": [],
+    "tasks": [],
+    "settings": ["onedrive"] }
 ]

@@ -74,10 +74,13 @@ public sealed class AppList(AppDetails details, bool isManaged = false) : ListSo
         Details = new(() => details.OfStoreApp(app)),
     };
 
-    internal Row RowOf(DesktopProgram program, WingetRow winget) => new(Desktop)
+    internal Row RowOf(DesktopProgram program, WingetRow winget) => RowOf(program, winget, AppCatalog.RuleFor(winget.Id));
+
+    Row RowOf(DesktopProgram program, WingetRow winget, AppRule? rule) => new(rule is null ? Desktop : Unwanted)
     {
         Title = program.Name,
-        Detail = Origin(program.Publisher, winget.Version, program.Installed),
+        Detail = rule?.Why ?? Origin(program.Publisher, winget.Version, program.Installed),
+        IsRecommended = !isManaged && rule?.Recommended == true,
         Picture = Icons.ForProgram(program),
         Date = program.Installed,
         Size = program.Bytes,

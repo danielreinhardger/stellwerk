@@ -87,5 +87,8 @@
     {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\LocationAndSensors", "name": "DisableWindowsLocationProvider", "data": "dword:1"},
     {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\LocationAndSensors", "name": "DisableLocationScripting", "data": "dword:1"},
     {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\AppPrivacy", "name": "LetAppsAccessLocation", "data": "dword:2"}
+  ] },
+  {"id": "onedrive", "title": "OneDrive stays off", "what": "OneDrive cannot start or sync, also when a new version of Windows installs it again.", "group": "Privacy", "glyph": "E753", "effect": "Takes effect after you sign in again. Files in OneDrive can still be opened in the browser.", "values": [
+    {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\OneDrive", "name": "DisableFileSyncNGSC", "data": "dword:1"}
   ] }
 ]

@@ -59,7 +59,7 @@ public sealed partial class TopicCard : Entry
         var set = new ChangeSet
         {
             Area = "Privacy",
-            Title = "Turn off " + Title.ToLowerInvariant(),
+            Title = "Turn off " + InSentence(Title),
             Items = open.ConvertAll(p => p.Plan()),
         };
         var apps = open.Exists(p => p.Kind == PartKind.App) ? "Apps are uninstalled, and undo brings them back without their data. " : "";
@@ -68,6 +68,9 @@ public sealed partial class TopicCard : Entry
             + "Windows asks once for approval. You can undo this under History.",
             "Turn off", open.ConvertAll(LineOf)));
     }
+
+    /// <summary>A name such as OneDrive keeps its capitals.</summary>
+    static string InSentence(string title) => title[1..].Any(char.IsUpper) ? title : title.ToLowerInvariant();
 
     static Entry LineOf(TopicPart part) => new()
     {

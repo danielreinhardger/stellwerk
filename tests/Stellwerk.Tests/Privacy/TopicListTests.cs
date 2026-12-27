@@ -29,7 +29,7 @@ public sealed class TopicListTests : IDisposable
     [Fact]
     public async Task Each_card_says_how_much_is_off()
     {
-        Assert.Equal(["Telemetry", "Phone and contacts", "Location"], _topics.Cards.Select(c => c.Title));
+        Assert.Equal(["Telemetry", "Phone and contacts", "Location", "OneDrive"], _topics.Cards.Select(c => c.Title));
         Assert.All(_topics.Cards, card => Assert.True(card is { State: "", CanTurnOff: false }));
         await _topics.RefreshAsync();
         Assert.All(_topics.Cards, card => Assert.True(card is { State: "1 of 3 off", Tone: Tone.None, CanTurnOff: true }));
@@ -51,6 +51,14 @@ public sealed class TopicListTests : IDisposable
         Assert.Equal("1 of 3 off", _topics.Cards[0].State);
         var set = Assert.Single(_shell.Journal.Read().Sets);
         Assert.Equal(("Privacy", "Turn off location", true), (set.Area, set.Title, set.CanUndo));
+    }
+
+    [Fact]
+    public async Task A_name_keeps_its_capitals()
+    {
+        await _topics.RefreshAsync();
+        await _topics.TurnOffAsync(_topics.Cards[3]);
+        Assert.Equal("Turn off OneDrive?", Assert.Single(_shell.Dialog.Asked).Title);
     }
 
     [Fact]
