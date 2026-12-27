@@ -65,6 +65,15 @@ public class ServiceCatalogTests
     public void Recommends_only_what_starts_again_by_itself() => Assert.All(Catalog.Trim.Where(r => r.Recommended && r.Name != "DiagTrack"),
         rule => Assert.Equal((StartType.Manual, "Nothing."), (rule.Target, rule.Lose.Split(' ')[0])));
 
+    [Theory]
+    [InlineData(StartType.Manual, StartType.Manual, true)]
+    [InlineData(StartType.Manual, StartType.Disabled, true)]
+    [InlineData(StartType.Manual, StartType.AutomaticDelayed, false)]
+    [InlineData(StartType.Disabled, StartType.Disabled, true)]
+    [InlineData(StartType.Disabled, StartType.Manual, false)]
+    public void Disabled_is_as_good_as_manual_but_not_the_other_way_round(string target, string now, bool isMet) =>
+        Assert.Equal(isMet, new ServiceRule("a", target, "").IsMetBy(now));
+
     [Fact]
     public void Finds_services_in_any_spelling()
     {

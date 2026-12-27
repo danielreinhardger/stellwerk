@@ -7,6 +7,7 @@ namespace Stellwerk.Core.Services;
 public sealed class ServiceOperation : Operation
 {
     public const string Id = "service";
+    const string AfterRestart = "Start type is set. It takes effect at the next restart.";
 
     public static ChangeItem Plan(string service, string startType) => new()
     {
@@ -37,11 +38,15 @@ public sealed class ServiceOperation : Operation
     {
         CheckTarget(item.Target);
         CheckStartType(item.Target, item.After!, isUndo: false);
-        WindowsServices.SetStartType(item.Target, item.After!);
+        var isInForce = SetStartType(item.Target, item.After!);
         if (Read(item) != item.After) throw new InvalidOperationException("Windows did not accept the new start type.");
         if (!StartType.IsAutomatic(item.After!) && !WindowsServices.Stop(item.Target))
             item.Message = "Start type is set, but it is still running. It takes effect at the next restart.";
+        else if (!isInForce) item.Message = AfterRestart;
     }
+
+    static bool SetStartType(string service, string startType) =>
+        WindowsServices.SetStartType(service, startType, evenIfRefused: ServiceCatalog.Default.RuleFor(service) is not null);
 
     // Both checks are also made when undoing: any program can write a plan or an undo record, and this runs with administrator rights.
 
@@ -72,7 +77,7 @@ public sealed class ServiceOperation : Operation
     {
         CheckTarget(item.Target);
         CheckStartType(item.Target, item.Before!, isUndo: true);
-        WindowsServices.SetStartType(item.Target, item.Before!);
+        if (!SetStartType(item.Target, item.Before!)) item.Message = AfterRestart;
         WhatRan.StartAgain(item);
     }
 }

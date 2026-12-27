@@ -49,7 +49,7 @@ public sealed class ServiceList(Journal journal, ServiceDetails details, bool is
     /// <summary>A service that Stellwerk recommends to trim.</summary>
     internal Row RowOf(ServiceRule rule, ServiceInfo service, bool wasChangedBack)
     {
-        var isSet = service.Start == rule.Target;
+        var isSet = rule.IsMetBy(service.Start);
         return new(isSet ? AlreadySet : wasChangedBack ? ChangedBack : Open)
         {
             Title = service.Display,

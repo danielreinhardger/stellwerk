@@ -53,6 +53,17 @@ public class ServiceListTests
         Assert.Equal((false, false), (row.CanSelect, row.IsRecommended));
     }
 
+    /// <summary>Whoever disables a service wants more than the list asks for. To offer Manual would turn it on again.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_disabled_service_is_never_offered_as_Manual(bool wasChangedBack)
+    {
+        var row = List.RowOf(Rule, Service("Disabled"), wasChangedBack);
+        Assert.Equal(("Already set", "Disabled", Tone.Good), (row.Group.Name, row.State, row.Tone));
+        Assert.Equal((false, false), (row.CanSelect, row.IsRecommended));
+    }
+
     [Theory]
     [InlineData("Contoso", "Contoso")]
     [InlineData(null, "an unknown vendor")]

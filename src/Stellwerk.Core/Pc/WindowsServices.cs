@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.ServiceProcess;
 using Microsoft.Win32;
@@ -8,6 +9,7 @@ namespace Stellwerk.Core.Pc;
 public static class WindowsServices
 {
     const int OwnProcess = 0x10, SharedProcess = 0x20, PerUser = 0x40, PerUserInstance = 0x80;       // bits of a service's type
+    const int AccessDenied = 5;
     const string SharedHost = "svchost.exe";
     static readonly TimeSpan PatienceWhenStopping = TimeSpan.FromSeconds(15);
 
@@ -88,11 +90,26 @@ public static class WindowsServices
         catch (InvalidOperationException) { return []; }
     }
 
-    internal static void SetStartType(string service, string type)
+    /// <param name="evenIfRefused">
+    /// Some services that come with a Store app let nobody change them, administrators included. The registry still can. Protection
+    /// programs refuse as well and mean it, so this is only for services that are known.
+    /// </param>
+    /// <returns>False when Windows only takes it over at the next restart.</returns>
+    internal static bool SetStartType(string service, string type, bool evenIfRefused = false)
     {
+        var code = StartType.CodeOf(type);
         // Templates of per-user services reject the service manager. Windows reads them from the registry at sign-in.
-        if (IsTemplate(service)) WriteStartCode(service, StartType.CodeOf(type));
-        else ServiceManager.SetStart(service, StartType.CodeOf(type), delayed: type == StartType.AutomaticDelayed);
+        if (IsTemplate(service)) WriteStartCode(service, code);
+        else
+        {
+            try { ServiceManager.SetStart(service, code, delayed: type == StartType.AutomaticDelayed); }
+            catch (Win32Exception e) when (evenIfRefused && e.NativeErrorCode == AccessDenied)
+            {
+                WriteStartCode(service, code);
+                return false;
+            }
+        }
+        return true;
     }
 
     /// <summary>False when it is still running afterwards.</summary>

@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Stellwerk.Core.Common;
+using Stellwerk.Core.Pc;
 
 namespace Stellwerk.Core.Services;
 
@@ -21,7 +22,11 @@ public sealed record IdleRule(string[]? Processes = null, string[]? Modules = nu
 /// <param name="Back">When it starts again after it was stopped.</param>
 /// <param name="Picture">"appx:" plus a package family, or a file with an icon.</param>
 public sealed record ServiceRule(string Name, string Target, string Lose, bool Recommended = false, IdleRule? Idle = null,
-    string? For = null, string? Back = null, string? Glyph = null, string? Title = null, string? Picture = null);
+    string? For = null, string? Back = null, string? Glyph = null, string? Title = null, string? Picture = null)
+{
+    /// <summary>A disabled service starts even less often than the list asks for, so it is never set back to manual.</summary>
+    public bool IsMetBy(string startType) => startType == Target || startType == StartType.Disabled;
+}
 
 /// <summary>A service that looks like a candidate but stays as it is, and why.</summary>
 public sealed record KeepRule(string Name, string Why);

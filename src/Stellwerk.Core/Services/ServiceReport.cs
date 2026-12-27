@@ -35,7 +35,7 @@ public static class ServiceReport
         return names;
     }
 
-    static bool IsOff(ServiceRule rule) => WindowsServices.StartTypeOf(rule.Name) is { } now && now != rule.Target;
+    static bool IsOff(ServiceRule rule) => WindowsServices.StartTypeOf(rule.Name) is { } now && !rule.IsMetBy(now);
 
     /// <summary>Services of other vendors that start with Windows and that the list does not cover.</summary>
     public static List<ServiceInfo> OtherVendors()
