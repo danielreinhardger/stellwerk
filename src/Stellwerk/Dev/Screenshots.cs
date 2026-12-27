@@ -33,6 +33,7 @@ sealed class Screenshots(MainWindow window, ShellModel shell, string folder)
         await TakeSelectionAsync();
         await TakeDialogAsync();
         await TakeProgressAsync();
+        await TakeMessagesAsync();
         await TakeNarrowWindowAsync();
         Application.Current.Exit();
     }
@@ -109,6 +110,34 @@ sealed class Screenshots(MainWindow window, ShellModel shell, string folder)
         await Task.Delay(2 * ShortPause);
         await SaveAsync("x-progress");
         shell.Messages.End();
+    }
+
+    async Task TakeMessagesAsync()
+    {
+        shell.Navigation.Go(PageId.Home);
+        var logo = await Icons.ForPackage("Microsoft.WindowsStore_8wekyb3d8bbwe");
+        Outcome[] results =
+        [
+            new("Scanner service", Glyphs.Services, null, Problem: "Something uses it right now."),
+            new("Compiler server", Glyphs.Program, null, "243 MB", 1),
+            new("Build worker", Glyphs.Program, null, "140 MB", 0.58),
+            new("Microsoft Store Install Service", Glyphs.Program, logo, "5,0 MB", 0.02),
+            new("Phone Service", Glyphs.Services, null, "stopped"),
+        ];
+        shell.Messages.Show(new("Stopped 4", "388 MB free again. 1 still runs, see the note there.", Tone.Warn, Results: results));
+        shell.Messages.ShowsLog = true;
+        await Task.Delay(3 * ShortPause);
+        await SaveAsync("x-results");
+        shell.Log.Write("[12:00:00] Update 5 programs");
+        shell.Log.Write("  Contoso Editor: Successfully installed");
+        shell.Messages.Show(new("Done: Update 5 programs", "You can undo this under History."));
+        await Task.Delay(2 * ShortPause);
+        await SaveAsync("x-log");
+        shell.Messages.ShowsLog = false;
+        shell.Messages.Show(new("Stopped Contoso Editor", "30 MB free again.", ActionText: "Start again"));
+        await Task.Delay(2 * ShortPause);
+        await SaveAsync("x-message");
+        shell.Messages.IsOpen = false;
     }
 
     async Task TakeNarrowWindowAsync()

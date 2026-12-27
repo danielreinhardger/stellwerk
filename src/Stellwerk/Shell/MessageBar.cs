@@ -3,7 +3,9 @@ using Stellwerk.Common;
 namespace Stellwerk.Shell;
 
 /// <param name="ActionText">The text of a button, or "" for none.</param>
-public sealed record Message(string Title, string Text = "", Tone Tone = Tone.Good, string ActionText = "", Action? Action = null);
+/// <param name="Results">What became of each thing it is about. Without that, its details are the log.</param>
+public sealed record Message(string Title, string Text = "", Tone Tone = Tone.Good, string ActionText = "", Action? Action = null,
+    IReadOnlyList<Outcome>? Results = null);
 
 /// <summary>The message at the bottom of the window. While something runs it shows how far that is.</summary>
 public sealed partial class MessageBar : Observable
@@ -15,6 +17,7 @@ public sealed partial class MessageBar : Observable
     Tone _tone;
     double _progress;
     Action? _action;
+    IReadOnlyList<Outcome> _results = [];
     int _latestMessage;
 
     public bool IsOpen { get => _isOpen; set => Set(ref _isOpen, value); }
@@ -28,7 +31,9 @@ public sealed partial class MessageBar : Observable
     public Tone Tone { get => _tone; private set => Set(ref _tone, value); }
     public string ActionText { get => _actionText; private set => Set(ref _actionText, value); }
 
-    /// <summary>The log is open below the message, and stays so from one message to the next.</summary>
+    public IReadOnlyList<Outcome> Results { get => _results; private set => Set(ref _results, value); }
+
+    /// <summary>The details are open below the message, and stays so from one message to the next.</summary>
     public bool ShowsLog { get => _showsLog; set => Set(ref _showsLog, value); }
 
     /// <summary>A batch runs step by step, so the message shows the present step and how much is done.</summary>
@@ -36,7 +41,7 @@ public sealed partial class MessageBar : Observable
     /// <summary>How much is done, 0 to 1.</summary>
     public double Progress { get => _progress; set => Set(ref _progress, value); }
 
-    /// <summary>Shows a message for a while. Errors stay until they are closed.</summary>
+    /// <summary>Shows a message for a while. Errors stay until they are closed, and so does any other while the log is open.</summary>
     public void Show(Message message)
     {
         Fill(message);
@@ -47,7 +52,7 @@ public sealed partial class MessageBar : Observable
     async Task CloseLaterAsync(int message, TimeSpan time)
     {
         await Task.Delay(time);
-        if (message == _latestMessage && !IsBusy) IsOpen = false;
+        if (message == _latestMessage && !IsBusy && !ShowsLog) IsOpen = false;
     }
 
     /// <summary>From now on something runs.</summary>
@@ -82,5 +87,6 @@ public sealed partial class MessageBar : Observable
     {
         _latestMessage++;
         (Title, Text, Tone, ActionText, _action) = (message.Title, message.Text, message.Tone, message.ActionText, message.Action);
+        Results = message.Results ?? [];
     }
 }

@@ -71,6 +71,23 @@
     <Setter Property="Background" Value="{ThemeResource SystemFillColorCriticalBackgroundBrush}"/>
   </Style>
 
+  <!-- Round symbol of a message, in the full colour of its tone. The mark on it has the colour that WinUI has for this. -->
+  <Style x:Key="BadgeNone" TargetType="Border">
+    <Setter Property="Width" Value="36"/>
+    <Setter Property="Height" Value="36"/>
+    <Setter Property="CornerRadius" Value="18"/>
+    <Setter Property="Background" Value="{ThemeResource SystemFillColorNeutralBackgroundBrush}"/>
+  </Style>
+  <Style x:Key="BadgeGood" TargetType="Border" BasedOn="{StaticResource BadgeNone}">
+    <Setter Property="Background" Value="{ThemeResource InfoBarSuccessSeverityIconBackground}"/>
+  </Style>
+  <Style x:Key="BadgeWarn" TargetType="Border" BasedOn="{StaticResource BadgeNone}">
+    <Setter Property="Background" Value="{ThemeResource InfoBarWarningSeverityIconBackground}"/>
+  </Style>
+  <Style x:Key="BadgeBad" TargetType="Border" BasedOn="{StaticResource BadgeNone}">
+    <Setter Property="Background" Value="{ThemeResource InfoBarErrorSeverityIconBackground}"/>
+  </Style>
+
   <!-- Surfaces -->
   <Style x:Key="CardSurface" TargetType="Grid">
     <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}"/>

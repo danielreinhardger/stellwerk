@@ -41,9 +41,14 @@ public static partial class Show
     public static Style TextStyle(Tone tone) => Look("Text", tone);
     public static Style SymbolStyle(Tone tone) => Look("Symbol", tone);
     public static Style PillStyle(Tone tone) => Look("Pill", tone);
+    public static Style BadgeStyle(Tone tone) => Look("Badge", tone);
 
     /// <summary>A style instead of a brush, because styles follow when Windows changes between light and dark.</summary>
     static Style Look(string what, Tone tone) => (Style)Application.Current.Resources[what + tone];
+
+    /// <summary>Only made when it is needed. A ring that stands still takes as much memory as one that turns.</summary>
+    public static ProgressRing? Ring(bool isBusy) =>
+        isBusy ? new() { Width = 20, Height = 20, MinWidth = 20, MinHeight = 20 } : null;
 
     public static InfoBarSeverity Severity(Tone tone) => tone switch
     {

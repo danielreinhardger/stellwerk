@@ -31,12 +31,20 @@ sealed class FakeStopper
     public Dictionary<string, string> Problems { get; } = [];
     public List<string> Asked { get; } = [];
     public Action OnStop { get; set; } = () => { };
+    /// <summary>One of them is done, and the others are not yet.</summary>
+    public Action<string> AfterEach { get; set; } = _ => { };
 
-    public Task<IReadOnlyList<StopResult>> StopAsync(IReadOnlyCollection<RunningItem> items)
+    public Task<IReadOnlyList<StopResult>> StopAsync(IReadOnlyCollection<RunningItem> items, Action<StopResult> done)
     {
         Asked.AddRange(items.Select(i => i.Name));
         OnStop();
-        return Task.FromResult<IReadOnlyList<StopResult>>([.. items.Select(i => new StopResult(i, Problems.GetValueOrDefault(i.Name)))]);
+        List<StopResult> results = [.. items.Select(i => new StopResult(i, Problems.GetValueOrDefault(i.Name)))];
+        foreach (var result in results)
+        {
+            done(result);
+            AfterEach(result.Item.Name);
+        }
+        return Task.FromResult<IReadOnlyList<StopResult>>(results);
     }
 }
 

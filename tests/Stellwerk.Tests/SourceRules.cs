@@ -142,6 +142,24 @@ public partial class SourceRules
     [GeneratedRegex(@"\{x:Bind \w+:\w+\.(IsThere|Thing|NoThing|Image|List|HasDetails|BelowTitle)\([^)]*\)[^{}]*(\{x:Null\})?\}")]
     private static partial Regex CallWithNull();
 
+    /// <summary>x:Load finds its element by name, and in the rows of an ItemsControl it finds none. The element then never shows.</summary>
+    [Fact]
+    public void Rows_of_an_ItemsControl_load_nothing_later()
+    {
+        var broken =
+            from path in SourceTree.Lines("src/Stellwerk", ".xaml").Select(line => line.Path).Distinct()
+            let page = SourceTree.Read(path)
+            from Match list in SimpleList().Matches(page)
+            from Match template in Template().Matches(page)
+            where template.Groups[1].Value == list.Groups[1].Value && template.Value.Contains("x:Load=")
+            select $"{template.Groups[1].Value} in {path}";
+        AssertNone(broken);
+        Assert.Contains(SourceTree.Lines("src/Stellwerk", ".xaml"), line => line.Text.Contains("<ItemsControl "));
+    }
+
+    [GeneratedRegex(@"<ItemsControl\b[^>]*ItemTemplate=""\{StaticResource (\w+)\}""")] private static partial Regex SimpleList();
+    [GeneratedRegex(@"<DataTemplate x:Key=""(\w+)"".*?</DataTemplate>", RegexOptions.Singleline)] private static partial Regex Template();
+
     /// <summary>Those of WinUI take 0.45 MB each, and lists are long. RowCheckBox looks the same.</summary>
     [Fact]
     public void Pages_have_the_lean_check_box() =>

@@ -69,13 +69,10 @@
                     Click="OnStop"
                     Visibility="{x:Bind c:Show.Unless(IsStopping), Mode=OneWay}"
                     AutomationProperties.Name="{x:Bind h:HomePage.NameOfStop(Title)}"/>
-            <!-- Only made when it is needed. A ring that stands still takes as much memory as one that turns. -->
-            <ProgressRing x:Name="Stopping"
-                          x:Load="{x:Bind IsStopping, Mode=OneWay}"
-                          Width="20"
-                          Height="20"
-                          MinWidth="20"
-                          MinHeight="20"/>
+            <!-- Not with x:Load, which finds nothing in the rows of an ItemsControl. -->
+            <ContentPresenter Content="{x:Bind c:Show.Ring(IsStopping), Mode=OneWay}"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center"/>
           </Grid>
         </StackPanel>
       </c:Card>

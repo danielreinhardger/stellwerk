@@ -64,6 +64,9 @@ public class ServiceUsersTests
         Assert.Null(Hidden(game, @"D:\Games\game.exe", modules: []));       // it lets itself be looked at
         Assert.Null(Hidden(game, Path.Combine(Environment.SystemDirectory, "winlogon.exe"), modules: null));
         Assert.Null(Hidden(game, path: null, modules: null));               // has just ended
+        var shared = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+        Assert.Null(Hidden(game, Path.Combine(shared, @"Microsoft\Windows Defender\Platform\4.18\helper.exe"), modules: null));
+        Assert.Equal("game", Hidden(game, Path.Combine(shared, @"Games\game.exe"), modules: null));
         Assert.Null(Hidden(game with { Session = 0 }, @"D:\Games\game.exe", modules: null));
         Assert.Null(Hidden(game with { Parent = service, Pid = service }, @"D:\Games\game.exe", modules: null));
     }

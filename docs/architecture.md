@@ -135,7 +135,8 @@ What the compiler does not tell, and what cost time once:
   incorrect". A test looks for this too.
 - The native program leaves out types that nothing uses. `x is OverlappedPresenter` is then false without a word, so objects that WinUI hands
   over as a base type need `As<T>()`.
-- `x:Load` finds its element by name, and in the rows of an `ItemsControl` it does not. In those of an `ItemsRepeater` it does.
+- `x:Load` finds its element by name, and in the rows of an `ItemsControl` it does not. In those of an `ItemsRepeater` it does. A test looks
+  for this. A function that makes the element or returns null works in both.
 - When the page changes, `Loaded` of the new one comes before `Unloaded` of the old one.
 - Freed memory of Windows stays with the program until `HeapSetInformation` asks for it. That was 7 MB after a look at every page.
 - Types that a page uses may not have public `init` properties, so records declare theirs.

@@ -34,22 +34,42 @@ public sealed class Stopper(StopWithApproval? approval = null)
 {
     static readonly TimeSpan PatienceForGoodbye = TimeSpan.FromSeconds(3), BetweenLooks = TimeSpan.FromMilliseconds(150);
 
-    public async Task<IReadOnlyList<StopResult>> StopAsync(IReadOnlyCollection<RunningItem> items)
+    /// <param name="done">
+    /// Hears about each one as soon as it is clear what became of it. Several services take seconds, because one waits for another.
+    /// </param>
+    public async Task<IReadOnlyList<StopResult>> StopAsync(IReadOnlyCollection<RunningItem> items, Action<StopResult>? done = null)
     {
-        var services = StopServicesAsync([.. items.Where(i => i.IsService)]);
-        var programs = Task.WhenAll(items.Where(i => !i.IsService).Select(i => Task.Run(() => TryStopProgram(i))));
-        return [.. await services, .. await programs];
+        var results = new List<StopResult>();
+        await Task.WhenAll([StopServicesAsync([.. items.Where(i => i.IsService)], Add),
+            .. items.Where(i => !i.IsService).Select(StopProgramAsync)]);
+        return results;
+
+        async Task StopProgramAsync(RunningItem item) => Add(await Task.Run(() => TryStopProgram(item)));
+
+        void Add(StopResult result)
+        {
+            lock (results) results.Add(result);     // without a window, programs end on several threads
+            done?.Invoke(result);
+        }
     }
 
-    async Task<IReadOnlyList<StopResult>> StopServicesAsync(IReadOnlyList<RunningItem> items)
+    async Task StopServicesAsync(IReadOnlyList<RunningItem> items, Action<StopResult> done)
     {
-        if (items.Count == 0) return [];
-        var problems = await Task.Run(() => StopRequest.IsAvailable) ? await StopRequest.StopAsync([.. items.Select(i => i.Service!)]) : [];
-        var hasAnswer = items.ToLookup(i => problems.ContainsKey(i.Service!));
-        List<StopResult> results = [.. hasAnswer[true].Select(i => new StopResult(i, problems[i.Service!]))];
-        if (!hasAnswer.Contains(false)) return results;
-        if (approval is null) return [.. results, .. hasAnswer[false].Select(i => new StopResult(i, "Stopping it needs approval."))];
-        return [.. results, .. await approval.StopAsync([.. hasAnswer[false]])];
+        if (items.Count == 0) return;
+        var waiting = items.ToDictionary(i => i.Service!);
+        if (await Task.Run(() => StopRequest.IsAvailable))
+        {
+            await StopRequest.StopAsync([.. waiting.Keys], (service, problem) =>
+            {
+                waiting.Remove(service, out var item);
+                done(new(item!, problem));
+            });
+        }
+        if (waiting.Count == 0) return;
+        var rest = approval is null
+            ? waiting.Values.Select(i => new StopResult(i, "Stopping it needs approval."))
+            : await approval.StopAsync([.. waiting.Values]);
+        foreach (var result in rest) done(result);
     }
 
     static StopResult TryStopProgram(RunningItem item)

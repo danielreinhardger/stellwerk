@@ -89,7 +89,7 @@ public partial class App : Application
             new(PageId.Home, "Home", Glyphs.Home, () =>
             {
                 var stopper = new Stopper(new StopWithApproval(engine, new LogOnly(log)));
-                var running = new RunningList(stopper.StopAsync, new RunningDetails(services, usage).Of, messages, dialog);
+                var running = new RunningList(stopper.StopAsync, new RunningDetails(services, usage).Of, messages, log, dialog);
                 var hints = new HintList(journal, windowsUpdate, dialog, navigator);
                 var afterStart = new AfterStartSwitch(worker, new StartNotes(data));
                 var model = new HomeModel(watch, running, afterStart, new AutoStopSwitch(worker), hints, navigator);

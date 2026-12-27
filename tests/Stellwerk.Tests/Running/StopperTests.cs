@@ -20,7 +20,9 @@ public class StopperTests : TemporaryFolder
 
         var item = Item(real);
         var stopper = new Stopper();
-        Assert.Equal([new StopResult(item, Problem: null)], await stopper.StopAsync([item]));
+        List<StopResult> heard = [];
+        Assert.Equal([new StopResult(item, Problem: null)], await stopper.StopAsync([item], heard.Add));
+        Assert.Equal([new StopResult(item, Problem: null)], heard);
         Assert.True(ping.Process.WaitForExit(2000));
         Assert.Equal(real.Memory, item.Memory);     // still known, to tell what is free again
     }

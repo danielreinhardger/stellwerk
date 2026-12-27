@@ -49,7 +49,15 @@ public sealed class ServiceUsers(IEnumerable<IdleRule> rules)
     internal sealed class Pass(ProcessTable table, Func<ProcessEntry, IReadOnlySet<string>?> modulesOf, Func<int, string?> pathOf)
     {
         const int ServiceSession = 0;       // where services run and nobody signs in
-        static readonly string Windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows) + Path.DirectorySeparatorChar;
+        /// <summary>
+        /// Where the programs of Windows are. Defender updates itself in a folder of its own, where only Windows can put anything. Its
+        /// helper runs for everyone who signs in, and without this, nothing with a list of DLLs could ever be stopped.
+        /// </summary>
+        static readonly string[] Windows =
+        [
+            Environment.GetFolderPath(Environment.SpecialFolder.Windows) + @"\",
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData) + @"\Microsoft\Windows Defender\Platform\",
+        ];
 
         /// <summary>So that no program is asked twice.</summary>
         readonly Dictionary<int, IReadOnlySet<string>?> _modules = [];
@@ -77,7 +85,8 @@ public sealed class ServiceUsers(IEnumerable<IdleRule> rules)
         /// </summary>
         public ProcessEntry? HiddenFrom(WatchedService service) => service.Rule.Modules is null ? null : Others(service)
             .Where(p => p.Session != ServiceSession && Of(p) is null)
-            .FirstOrDefault(p => pathOf(p.Pid) is { } path && !path.StartsWith(Windows, StringComparison.OrdinalIgnoreCase));
+            .FirstOrDefault(p => pathOf(p.Pid) is { } path
+                && !Windows.Any(folder => path.StartsWith(folder, StringComparison.OrdinalIgnoreCase)));
 
         /// <summary>Helpers that the service started itself do not count as someone using it.</summary>
         IEnumerable<ProcessEntry> Others(WatchedService service) => table.All.Where(p => !table.IsPartOf(p, service.Pid));

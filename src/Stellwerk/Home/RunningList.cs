@@ -6,8 +6,10 @@ using Stellwerk.Shell;
 namespace Stellwerk.Home;
 
 /// <summary>Answers the main question first: what runs right now that nobody uses, and one click to stop it.</summary>
-public sealed partial class RunningList(Func<IReadOnlyCollection<RunningItem>, Task<IReadOnlyList<StopResult>>> stop,
-    Func<RunningItem, IReadOnlyList<Fact>> detailsOf, MessageBar messages, IDialog dialog) : Observable
+/// <param name="stop">Tells about each one as soon as it is done, and about all of them at the end.</param>
+public sealed partial class RunningList(
+    Func<IReadOnlyCollection<RunningItem>, Action<StopResult>, Task<IReadOnlyList<StopResult>>> stop,
+    Func<RunningItem, IReadOnlyList<Fact>> detailsOf, MessageBar messages, ActivityLog log, IDialog dialog) : Observable
 {
     static readonly TimeSpan RightAfter = TimeSpan.FromMinutes(2), LongestLook = TimeSpan.FromSeconds(10);
 
@@ -20,7 +22,7 @@ public sealed partial class RunningList(Func<IReadOnlyCollection<RunningItem>, T
     readonly Dictionary<string, Stopped> _stopped = [];
     string _headline = "Looking at what is running…", _summary = "This takes a moment.", _glyph = "";
     string _stopAllText = "", _inUseTitle = "", _othersTitle = "";
-    bool _canStopAll;
+    bool _canStopAll, _stopsSeveral;
 
     public ObservableCollection<RunningRow> Idle { get; } = [];
     public ObservableCollection<RunningRow> InUse { get; } = [];
@@ -113,7 +115,7 @@ public sealed partial class RunningList(Func<IReadOnlyCollection<RunningItem>, T
                     $"You can stop them now{gain}. Each one says when it comes back.");
             Glyph = Glyphs.Stop;
         }
-        StopAllText = Idle.Count > 1 ? $"Stop all {Idle.Count}" : "";
+        StopAllText = _stopsSeveral ? "Stopping…" : Idle.Count > 1 ? $"Stop all {Idle.Count}" : "";
         CanStopAll = !Idle.Any(r => r.IsStopping);
         InUseTitle = InUse.Count > 0 ? $"In use right now ({InUse.Count})" : "";
         OthersTitle = Others.Count > 0 ? $"Other background programs ({Others.Count})" : "";
@@ -129,33 +131,52 @@ public sealed partial class RunningList(Func<IReadOnlyCollection<RunningItem>, T
 
     async Task StopAsync(IReadOnlyList<RunningRow> rows)
     {
+        log.Write($"[{DateTime.Now:HH:mm:ss}] Stop {(rows.Count == 1 ? rows[0].Title : rows.Count)}");
         foreach (var row in rows) (row.IsStopping, row.Note) = (true, "");
-        CanStopAll = false;
+        if (rows.Count > 1) _stopsSeveral = true;
+        Summarize();
         IReadOnlyList<StopResult> results;
-        try { results = await stop([.. rows.Select(r => r.Item)]); }
+        try { results = await stop([.. rows.Select(r => r.Item)], Conclude); }
         finally
         {
             foreach (var row in rows) row.IsStopping = false;
+            if (rows.Count > 1) _stopsSeveral = false;
+            Summarize();
         }
-        RemoveStopped(rows, results);
-        Summarize();
-        messages.Show(Report(results));
+        messages.Show(Report(results) with { Results = OutcomesOf(rows, results) });
+
+        void Conclude(StopResult result) => this.Conclude(rows.First(r => r.Item.Id == result.Item.Id), result.Problem);
     }
 
-    void RemoveStopped(IReadOnlyList<RunningRow> rows, IReadOnlyList<StopResult> results)
+    /// <summary>One of them is done, while others may still be stopping.</summary>
+    void Conclude(RunningRow row, string? problem)
     {
-        var problems = results.ToDictionary(r => r.Item.Id, r => r.Problem);
-        foreach (var row in rows)
+        var item = row.Item;
+        log.Write($"  {item.Name}: {problem ?? (item.Memory > 0 ? $"stopped, {Format.Bytes(item.Memory)} free again" : "stopped")}");
+        row.IsStopping = false;
+        if (problem is not null) row.Note = problem;
+        else
         {
-            if (problems[row.Item.Id] is { } problem)
-            {
-                row.Note = problem;
-                continue;
-            }
-            _stopped[row.Item.Id] = new(row.Item, DateTime.UtcNow);
+            _stopped[item.Id] = new(item, DateTime.UtcNow);
             Idle.Remove(row);
             Others.Remove(row);
         }
+        Summarize();
+    }
+
+    /// <summary>What needs attention first, then what brought most.</summary>
+    static IReadOnlyList<Outcome> OutcomesOf(IReadOnlyList<RunningRow> rows, IReadOnlyList<StopResult> results)
+    {
+        var most = (double)results.Max(r => r.Problem is null ? r.Item.Memory : 0);
+        var outcomes =
+            from result in results
+            let item = result.Item
+            let row = rows.First(r => r.Item.Id == item.Id)
+            orderby result.Problem is null, item.Memory descending
+            select result.Problem is { } problem ? new Outcome(item.Name, row.Glyph, row.Icon, Problem: problem)
+                : item.Memory > 0 ? new Outcome(item.Name, row.Glyph, row.Icon, Format.Bytes(item.Memory), item.Memory / most)
+                : new Outcome(item.Name, row.Glyph, row.Icon, "stopped");
+        return [.. outcomes];
     }
 
     static Message Report(IReadOnlyList<StopResult> results)

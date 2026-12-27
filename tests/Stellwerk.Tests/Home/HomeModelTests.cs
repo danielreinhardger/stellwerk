@@ -17,9 +17,10 @@ public class HomeModelTests
     {
         var (ui, dialog, messages) = (new SameThread(), new FakeDialog(), new MessageBar());
         var journal = new Journal(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()));
-        var worker = new Worker(new Engine(journal, [], elevator: null), dialog, messages, new ActivityLog(ui), ui);
+        var log = new ActivityLog(ui);
+        var worker = new Worker(new Engine(journal, [], elevator: null), dialog, messages, log, ui);
         var hints = new HintList(journal, new SharedWindowsUpdate(() => new([], false, "")), dialog, _navigator, () => []);
-        var running = new RunningList(new FakeStopper().StopAsync, _ => [], messages, dialog);
+        var running = new RunningList(new FakeStopper().StopAsync, _ => [], messages, log, dialog);
         var noNotes = new StartNotes(new(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName())));
         _home = new HomeModel(_pc, running, new AfterStartSwitch(worker, noNotes), new AutoStopSwitch(worker), hints, _navigator);
     }
@@ -39,7 +40,8 @@ public class HomeModelTests
     [Fact]
     public async Task The_badge_counts_what_nobody_uses()
     {
-        _pc.OnLook = () => Task.FromResult(Sample.Look(Sample.Service("a"), Sample.Service("b")));
+        var look = Sample.Look(Sample.Service("a"), Sample.Service("b"));
+        _pc.OnLook = () => Task.FromResult(look);
         await _home.RefreshAsync();
         Assert.Equal("2", _navigator.Badges[PageId.Home]);
         await _home.StopAsync(_home.Running.Idle[0]);
@@ -56,6 +58,34 @@ public class HomeModelTests
         Assert.Equal(0, _pc.DeepLooksAskedFor);
         await _home.StopAllAsync();
         Assert.Equal(1, _pc.DeepLooksAskedFor);
+    }
+
+    /// <summary>Otherwise the tiles go on showing for seconds what was there before.</summary>
+    [Fact]
+    public async Task After_stopping_it_looks_right_away()
+    {
+        var look = Sample.Look(Sample.Service("a"), Sample.Service("b"));
+        _pc.OnLook = () => Task.FromResult(look);
+        await _home.RefreshAsync();
+        await _home.StopAsync(_home.Running.Idle[0]);
+        Assert.Equal(2, _pc.Looks);
+        await _home.StopAllAsync();
+        Assert.Equal(3, _pc.Looks);
+    }
+
+    [Fact]
+    public async Task A_look_from_before_the_stop_is_followed_by_another_one()
+    {
+        _pc.OnLook = () => Task.FromResult(Sample.Look(Sample.Service("a")));
+        await _home.RefreshAsync();
+        var answer = new TaskCompletionSource<PcLook>();
+        _pc.OnLook = () => answer.Task;
+        var old = _home.RefreshAsync();
+        await _home.StopAllAsync();
+        Assert.Equal(2, _pc.Looks);
+        answer.SetResult(Sample.Look());
+        await old;
+        Assert.Equal(3, _pc.Looks);
     }
 
     [Fact]

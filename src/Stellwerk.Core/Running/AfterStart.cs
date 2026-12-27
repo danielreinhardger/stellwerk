@@ -66,7 +66,8 @@ public sealed class AfterStart(Func<IReadOnlyList<RunningItem>> look,
     public static async Task RunAsync(DataFolder data)
     {
         var (notes, scanner) = (new StartNotes(data), new RunningScanner());
-        var run = new AfterStart(() => scanner.Look(deep: true).Items, new Stopper().StopAsync, () => Task.Delay(BetweenLooks));
+        var run = new AfterStart(() => scanner.Look(deep: true).Items, unused => new Stopper().StopAsync(unused),
+            () => Task.Delay(BetweenLooks));
         notes.Last = new(DateTime.Now, await run.RunAsync(notes.Chosen));
     }
 

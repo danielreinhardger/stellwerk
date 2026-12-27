@@ -7,7 +7,7 @@ namespace Stellwerk.Home;
 public sealed class HomeModel(IPcWatch pc, RunningList running, AfterStartSwitch afterStart, AutoStopSwitch autoStop, HintList hints,
     INavigator navigator) : IPage
 {
-    bool _isLooking;
+    bool _isLooking, _isOutdated;
     bool _canSleepDeeply = true;
 
     public Dashboard Dashboard { get; } = new();
@@ -29,7 +29,15 @@ public sealed class HomeModel(IPcWatch pc, RunningList running, AfterStartSwitch
     {
         if (_isLooking) return;
         _isLooking = true;
-        try { Show(await pc.LookAsync()); }
+        try
+        {
+            do
+            {
+                _isOutdated = false;
+                Show(await pc.LookAsync());
+            }
+            while (_isOutdated);
+        }
         catch (Exception e) when (e is InvalidOperationException or Win32Exception) { running.ShowProblem(e.Message); }
         finally { _isLooking = false; }
     }
@@ -37,13 +45,13 @@ public sealed class HomeModel(IPcWatch pc, RunningList running, AfterStartSwitch
     public async Task StopAsync(RunningRow row)
     {
         await running.StopAsync(row);
-        AfterStopping();
+        await LookAfterStoppingAsync();
     }
 
     public async Task StopAllAsync()
     {
         await running.StopAllAsync();
-        AfterStopping();
+        await LookAfterStoppingAsync();
     }
 
     /// <summary>The page is no longer visible.</summary>
@@ -58,10 +66,13 @@ public sealed class HomeModel(IPcWatch pc, RunningList running, AfterStartSwitch
         ShowBadge();
     }
 
-    void AfterStopping()
+    /// <summary>Right away, because the tiles still say what was there before. A look that is going on began too early for that.</summary>
+    async Task LookAfterStoppingAsync()
     {
         ShowBadge();
         pc.LookDeeplyNext();
+        _isOutdated = true;
+        await RefreshAsync();
     }
 
     void ShowBadge() => navigator.SetBadge(PageId.Home, running.IdleCount > 0 ? running.IdleCount.ToString() : "");

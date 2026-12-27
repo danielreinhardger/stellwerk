@@ -12,6 +12,7 @@ public class MessageBarTests
     public async Task Messages_close_by_themselves_unless_they_still_matter()
     {
         var (withButton, error, replaced, busy) = (new MessageBar(), new MessageBar(), new MessageBar(), new MessageBar());
+        var read = new MessageBar();
         replaced.Show(new("Old"));
         await Task.Delay(TimeSpan.FromSeconds(1));
         _bar.Show(new("Done"));
@@ -20,12 +21,14 @@ public class MessageBarTests
         replaced.Show(new("New", ActionText: "Look"));
         busy.Show(new("Done"));
         busy.Begin("Next");
+        read.Show(new("Done"));
+        read.ShowsLog = true;       // someone reads the details
 
         var clock = Stopwatch.StartNew();
         while (_bar.IsOpen && clock.Elapsed < TimeSpan.FromSeconds(9)) await Task.Delay(20);
         Assert.False(_bar.IsOpen);
         Assert.InRange(clock.Elapsed.TotalSeconds, 5.5, 9);
-        Assert.All([withButton, error, replaced, busy], bar => Assert.True(bar.IsOpen));
+        Assert.All([withButton, error, replaced, busy, read], bar => Assert.True(bar.IsOpen));
     }
 
     [Fact]
@@ -67,6 +70,15 @@ public class MessageBarTests
         _bar.Progress = 0.5;
         _bar.End();
         Assert.True(_bar is { IsOpen: false, IsBusy: false, ShowsProgress: false, Progress: 0 });
+    }
+
+    [Fact]
+    public void The_next_message_does_not_keep_the_results_of_the_last_one()
+    {
+        _bar.Show(new("Stopped 1", Results: [new("a", "", null, "20 MB")]));
+        Assert.Equal("a", Assert.Single(_bar.Results).Name);
+        _bar.Show(new("Done"));
+        Assert.Empty(_bar.Results);
     }
 
     /// <summary>Who opened it wants to read along, also when the next step begins and when the result is there.</summary>

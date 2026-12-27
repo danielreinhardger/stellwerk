@@ -46,23 +46,26 @@ public static class StopRequest
         catch (Exception e) when (e is InvalidOperationException or Win32Exception) { return Failed + e.Message; }
     }
 
-    /// <summary>
-    /// Per service null when it was stopped, otherwise the reason it still runs. Services without an answer are left out: other users can
-    /// keep the task busy.
-    /// </summary>
-    public static async Task<Dictionary<string, string?>> StopAsync(IReadOnlyCollection<string> services)
+    /// <param name="done">
+    /// Hears about each service as soon as there is an answer: null when it was stopped, otherwise the reason it still runs. Some may get
+    /// no answer, because other users can keep the task busy.
+    /// </param>
+    public static async Task StopAsync(IReadOnlyCollection<string> services, Action<string, string?> done)
     {
         var asked = DateTime.UtcNow;
         Scheduled.Run(string.Join(',', services));
-        var done = new Dictionary<string, string?>();
-        while (done.Count < services.Count && DateTime.UtcNow - asked < Patience)
+        var waiting = services.ToHashSet();
+        while (waiting.Count > 0 && DateTime.UtcNow - asked < Patience)
         {
             await Task.Delay(BetweenLooks);
             using var answers = Registry.LocalMachine.OpenSubKey(AnswersKey);
-            foreach (var service in services.Where(s => !done.ContainsKey(s)))
-                if (Outcome(answers?.GetValue(service) as string, asked) is { } outcome) done[service] = Explain(outcome);
+            foreach (var service in services.Where(waiting.Contains))
+            {
+                if (Outcome(answers?.GetValue(service) as string, asked) is not { } outcome) continue;
+                waiting.Remove(service);
+                done(service, Explain(outcome));
+            }
         }
-        return done;
     }
 
     /// <summary>The outcome in an answer, or null when it is older than the question.</summary>

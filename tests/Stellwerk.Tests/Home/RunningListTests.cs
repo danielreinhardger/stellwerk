@@ -10,12 +10,13 @@ public class RunningListTests
 {
     readonly FakeStopper _stopper = new();
     readonly MessageBar _messages = new();
+    readonly ActivityLog _log = new(new SameThread());
 
     RunningList List(params RunningItem[] items) => List(new FakeDialog(), items);
 
     RunningList List(IDialog dialog, params RunningItem[] items)
     {
-        var list = new RunningList(_stopper.StopAsync, _ => [], _messages, dialog);
+        var list = new RunningList(_stopper.StopAsync, _ => [], _messages, _log, dialog);
         list.Show(items);
         return list;
     }
@@ -25,7 +26,7 @@ public class RunningListTests
     [Fact]
     public void Before_the_first_look_it_says_that_it_looks()
     {
-        var list = new RunningList(_stopper.StopAsync, _ => [], _messages, new FakeDialog());
+        var list = new RunningList(_stopper.StopAsync, _ => [], _messages, _log, new FakeDialog());
         Assert.Equal(("Looking at what is running…", "This takes a moment.", ""), (list.Headline, list.Summary, list.Glyph));
     }
 
@@ -147,6 +148,55 @@ public class RunningListTests
         Assert.True(list.CanStopAll);
     }
 
+    /// <summary>Several take seconds, and until the last one is done, nobody would see that anything happens.</summary>
+    [Fact]
+    public async Task Each_thing_goes_as_soon_as_it_is_stopped()
+    {
+        _stopper.Problems["b"] = "Something uses it right now.";
+        var list = List(Sample.Service("a"), Sample.Service("b"), Sample.Service("c"));
+        List<string> seen = [];
+        _stopper.OnStop = () => seen.Add($"{list.Headline}, {list.StopAllText}");
+        _stopper.AfterEach = _ => seen.Add(
+            $"{list.Headline}, {list.StopAllText} " + string.Join(" ", list.Idle.Select(r => r.Title + (r.IsStopping ? "…" : r.Note))));
+        await list.StopAllAsync();
+        Assert.Equal(
+        [
+            "3 things are running that nobody uses, Stopping…",
+            "2 things are running that nobody uses, Stopping… b… c…",
+            "2 things are running that nobody uses, Stopping… bSomething uses it right now. c…",
+            "1 thing is running that nobody uses, Stopping… bSomething uses it right now.",
+        ], seen);
+        Assert.Equal(("", true), (list.StopAllText, list.CanStopAll));
+    }
+
+    [Fact]
+    public async Task The_log_says_what_became_of_each()
+    {
+        _stopper.Problems["b"] = "Something uses it right now.";
+        var list = List(Sample.Service("a"), Sample.Service("b"), Sample.Service("c") with { SharedWith = 3 });
+        await list.StopAllAsync();
+        await list.StopAsync(list.Idle[0]);
+        var lines = _log.Lines.Select(l => l.Text).ToList();
+        Assert.Matches(@"^\[\d\d:\d\d:\d\d\] Stop 3$", lines[0]);
+        var free = Format.Bytes(20 * Sample.Megabyte);
+        Assert.Equal([$"  a: stopped, {free} free again", "  b: Something uses it right now.", "  c: stopped"], lines[1..4]);
+        Assert.Matches(@"^\[\d\d:\d\d:\d\d\] Stop b$", lines[4]);
+        Assert.Equal(["  b: Something uses it right now."], lines[5..]);
+    }
+
+    [Fact]
+    public async Task The_message_lists_what_became_of_each_with_problems_first_and_then_the_largest()
+    {
+        _stopper.Problems["b"] = "Something uses it right now.";
+        await List(Sample.Service("a"), Sample.Service("b"), Sample.Service("c") with { SharedWith = 3 },
+            Sample.Service("d", memory: 90 * Sample.Megabyte)).StopAllAsync();
+        Assert.Equal(
+        [
+            ("b", "", 0, "Something uses it right now."), ("d", Format.Bytes(90 * Sample.Megabyte), 1, ""),
+            ("a", Format.Bytes(20 * Sample.Megabyte), 0.22, ""), ("c", "stopped", 0, ""),
+        ], _messages.Results.Select(r => (r.Name, r.Amount, Math.Round(r.Share, 2), r.Problem)));
+    }
+
     [Fact]
     public async Task What_could_not_be_stopped_stays_with_the_reason()
     {
@@ -245,5 +295,6 @@ public class RunningListTests
         var list = List(Sample.Service("a"));
         await Assert.ThrowsAsync<InvalidOperationException>(() => list.StopAsync(list.Idle[0]));
         Assert.False(list.Idle[0].IsStopping);
+        Assert.True(list.CanStopAll);
     }
 }
