@@ -28,7 +28,7 @@ public sealed partial class ScheduledTask(
         {
             try
             {
-                var task = Folder().GetTask(name);
+                var task = Root().GetTask(name);
                 return task.GetEnabled() && IsFromAdministrator(task.GetSecurityDescriptor(OwnerInformation));
             }
             catch (Exception e) when (e is FileNotFoundException or COMException or UnauthorizedAccessException) { return false; }
@@ -39,13 +39,13 @@ public sealed partial class ScheduledTask(
     {
         get
         {
-            try { return !IsFromAdministrator(Folder().GetTask(name).GetSecurityDescriptor(OwnerInformation)); }
+            try { return !IsFromAdministrator(Root().GetTask(name).GetSecurityDescriptor(OwnerInformation)); }
             catch (FileNotFoundException) { return false; }
         }
     }
 
     /// <summary>The id of the user it runs for. Null when there is no such task, or this user may not know about it.</summary>
-    public string? Owner => IsEnabled ? OwnerIn(Folder().GetTask(name).GetXml()) : null;
+    public string? Owner => IsEnabled ? OwnerIn(Root().GetTask(name).GetXml()) : null;
 
     /// <summary>
     /// Read from the text, because the object of the task has the name of the user there, and names can change. Windows writes the text
@@ -58,7 +58,7 @@ public sealed partial class ScheduledTask(
 
     public void Run(string argument)
     {
-        try { Folder().GetTask(name).Run(argument); }
+        try { Root().GetTask(name).Run(argument); }
         catch (Exception e) when (ComClass.Explain(e) is { } explained) { throw explained; }
     }
 
@@ -66,7 +66,7 @@ public sealed partial class ScheduledTask(
     {
         try
         {
-            var folder = Folder();
+            var folder = Root();
             folder.GetTask(name).Stop(0);       // a run that is still going would keep the files of the app in use
             folder.DeleteTask(name, 0);
         }
@@ -82,7 +82,7 @@ public sealed partial class ScheduledTask(
             throw new InvalidOperationException("This only works with the installed app. Install Stellwerk first.");
         if (IsForeign) Delete();        // replacing it would leave it to whoever added it
         var logon = userId is null ? ServiceAccount : WhileSignedIn;
-        try { Folder().RegisterTask(name, Xml(program), CreateOrUpdate, userId ?? "SYSTEM", null, logon, Rights); }
+        try { Root().RegisterTask(name, Xml(program), CreateOrUpdate, userId ?? "SYSTEM", null, logon, Rights); }
         catch (Exception e) when (ComClass.Explain(e) is { } explained) { throw explained; }
     }
 
@@ -109,7 +109,8 @@ public sealed partial class ScheduledTask(
         ? "<UserId>S-1-5-18</UserId><RunLevel>HighestAvailable</RunLevel>"
         : $"<UserId>{SecurityElement.Escape(userId)}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel>";
 
-    static ITaskFolder Folder()
+    /// <summary>The top folder of the task scheduler. The path of a task can name folders below it.</summary>
+    internal static ITaskFolder Root()
     {
         var scheduler = (ITaskService)ComClass.Create(ITaskService.Kind, "Schedule.Service");
         scheduler.Connect(null, null, null, null);      // this PC, as the user who runs this program

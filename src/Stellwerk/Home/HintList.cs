@@ -39,18 +39,18 @@ public sealed class HintList(Journal journal, SharedWindowsUpdate windowsUpdate,
         if (DateTime.UtcNow - _looked < BetweenLooks) return;
         _looked = DateTime.UtcNow;
         Hints.Clear();
-        ShowServices(await Task.Run(() => ServiceReport.ChangedBack(journal.Read())));
+        ShowServices(await Task.Run(() => ServiceReport.NamesChangedBack(journal.Read())));
         ShowSettings(await Task.Run(() => SettingCatalog.ChangedBack(journal.Read())));
         if (!canSleepDeeply) ShowSleep();
         await Task.WhenAll(LookForProgramUpdatesAsync(), LookAtWindowsUpdateAsync());
     }
 
-    internal void ShowServices(IReadOnlyCollection<ServiceRule> changedBack)
+    internal void ShowServices(IReadOnlyCollection<string> changedBack)
     {
         if (changedBack.Count == 0) return;
         Hints.Add(new(Glyphs.Warning, Tone.Warn,
             $"{Format.Count(changedBack.Count, "service")} changed back since your last tuning",
-            $"{string.Join(", ", changedBack.Select(r => r.Name))}. Updates often reset these.",
+            $"{string.Join(", ", changedBack)}. Updates often reset these.",
             GoTo(PageId.Services)));
     }
 

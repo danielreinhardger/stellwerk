@@ -27,6 +27,14 @@ public static class ServiceReport
         return [.. ServiceCatalog.Default.Trim.Where(r => inForce.GetValueOrDefault(r.Name)?.After == r.Target && IsOff(r))];
     }
 
+    /// <summary>The same as names for a message, with Wi-Fi among them.</summary>
+    public static List<string> NamesChangedBack(ChangeHistory history)
+    {
+        var names = ChangedBack(history).ConvertAll(r => r.Name);
+        if (WifiOperation.WasChangedBack(history, WifiState.Read())) names.Add("Wi-Fi");
+        return names;
+    }
+
     static bool IsOff(ServiceRule rule) => WindowsServices.StartTypeOf(rule.Name) is { } now && now != rule.Target;
 
     /// <summary>Services of other vendors that start with Windows and that the list does not cover.</summary>

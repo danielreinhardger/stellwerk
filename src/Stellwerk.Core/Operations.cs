@@ -13,6 +13,7 @@ public static class Operations
     public static IReadOnlyList<Operation> All { get; } =
     [
         new ServiceOperation(),
+        new WifiOperation(),
         new SettingOperation(),
         new StoreAppOperation(),
         new WingetOperation(),

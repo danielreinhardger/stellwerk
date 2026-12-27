@@ -33,10 +33,13 @@ public sealed class ServiceList(Journal journal, ServiceDetails details, bool is
 
     IReadOnlyList<Row> ReadRows()
     {
-        var changedBack = ServiceReport.ChangedBack(journal.Read());
+        var history = journal.Read();
+        var changedBack = ServiceReport.ChangedBack(history);
         var rows = new List<Row>();
         foreach (var rule in ServiceCatalog.Default.Trim)
             if (ServiceReport.Find(rule.Name) is { } service) rows.Add(RowOf(rule, service, changedBack.Contains(rule)));
+        if (WifiState.Read() is { } wifi)
+            rows.Add(RowOf(wifi, NetworkLink.IsCableEnough(NetworkLink.Read()), WifiOperation.WasChangedBack(history, wifi)));
         rows.AddRange(ServiceReport.OtherVendors().Select(RowOf));
         foreach (var rule in ServiceCatalog.Default.Keep)
             if (ServiceReport.Find(rule.Name) is { } service) rows.Add(RowOf(rule, service));
@@ -59,6 +62,26 @@ public sealed class ServiceList(Journal journal, ServiceDetails details, bool is
             IsRecommended = !isSet && !isManaged && rule.Recommended,
             Change = isSet ? null : () => ServiceOperation.Plan(rule.Name, rule.Target),
             Details = new(() => details.Of(rule.Name)),
+        };
+    }
+
+    /// <summary>Only offered where a cable can take its place, and never recommended: only the user knows whether it always will.</summary>
+    internal Row RowOf(WifiState wifi, bool hasCable, bool wasChangedBack)
+    {
+        var isOff = wifi == WifiState.Off;
+        var isOffered = !isOff && hasCable;
+        return new(isOff ? AlreadySet : !hasCable ? LeftAlone : wasChangedBack ? ChangedBack : Open)
+        {
+            Title = "Wi-Fi",
+            Detail = isOff || hasCable ? "For a PC that always uses a cable. You lose: " + WifiState.Lose
+                : "This PC is not connected by cable, so it needs Wi-Fi.",
+            Glyph = Glyphs.Wifi,
+            State = !isOffered ? wifi.Start
+                : wifi.Start == StartType.Disabled ? "Sync task → off"
+                : $"{wifi.Start} → {StartType.Disabled}",
+            Tone = isOff ? Tone.Good : isOffered && wasChangedBack ? Tone.Warn : Tone.None,
+            Change = isOffered ? WifiOperation.Plan : null,
+            Details = new(() => details.OfWifi(wifi, hasCable)),
         };
     }
 

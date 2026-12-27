@@ -75,6 +75,42 @@ public class ServiceListTests
     }
 
     [Fact]
+    public void Wifi_is_offered_on_a_PC_with_a_cable_but_never_recommended()
+    {
+        var row = List.RowOf(new WifiState("Automatic", Syncs: true), hasCable: true, wasChangedBack: false);
+        Assert.Equal(("Can be trimmed", "Wi-Fi", "Automatic → Disabled"), (row.Group.Name, row.Title, row.State));
+        Assert.Equal("For a PC that always uses a cable. You lose: Wi-Fi, wireless displays and the mobile hotspot.", row.Detail);
+        Assert.Equal((true, false), (row.CanSelect, row.IsRecommended));
+        Assert.Equal((WifiOperation.Id, "Disabled"), (row.Change!().Op, row.Change!().After));
+    }
+
+    [Fact]
+    public void Wifi_is_left_alone_without_a_cable()
+    {
+        var row = List.RowOf(new WifiState("Automatic", Syncs: true), hasCable: false, wasChangedBack: true);
+        Assert.Equal(("Left alone on purpose", "Automatic", false), (row.Group.Name, row.State, row.CanSelect));
+        Assert.Equal("This PC is not connected by cable, so it needs Wi-Fi.", row.Detail);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Wifi_that_is_off_only_tells_its_state(bool hasCable)
+    {
+        var row = List.RowOf(WifiState.Off, hasCable, wasChangedBack: false);
+        Assert.Equal(("Already set", "Disabled", Tone.Good, false), (row.Group.Name, row.State, row.Tone, row.CanSelect));
+    }
+
+    [Fact]
+    public void What_is_left_of_Wifi_can_be_turned_off_too()
+    {
+        var row = List.RowOf(new WifiState("Disabled", Syncs: true), hasCable: true, wasChangedBack: false);
+        Assert.Equal(("Can be trimmed", "Sync task → off", true), (row.Group.Name, row.State, row.CanSelect));
+        var back = List.RowOf(new WifiState("Automatic", Syncs: false), hasCable: true, wasChangedBack: true);
+        Assert.Equal(("Changed back", Tone.Warn), (back.Group.Name, back.Tone));
+    }
+
+    [Fact]
     public void The_change_set_has_one_step_per_row()
     {
         var row = List.RowOf(Rule, Service("Automatic"), wasChangedBack: false);

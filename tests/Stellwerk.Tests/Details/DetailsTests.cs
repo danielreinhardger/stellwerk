@@ -58,6 +58,21 @@ public class DetailsTests
     }
 
     [Fact]
+    public void Wifi_tells_what_is_lost_and_how_to_get_it_back()
+    {
+        var facts = Services.OfWifi(new WifiState("Automatic", Syncs: true), hasCable: true);
+        Assert.Equal(("Connected", "With Windows (Automatic)"), (TextOf(facts, "Network cable"), TextOf(facts, "Starts")));
+        Assert.StartsWith("Wi-Fi, wireless displays and the mobile hotspot.", TextOf(facts, "Without it, you lose"));
+        Assert.StartsWith("Undo it under History.", TextOf(facts, "To get it back"));
+        Assert.StartsWith("Runs after you sign in", TextOf(facts, "Sync task"));
+    }
+
+    /// <summary>Then there is no undo record, so the promise would be wrong.</summary>
+    [Fact]
+    public void Wifi_that_something_else_turned_off_does_not_promise_an_undo() =>
+        Assert.DoesNotContain("To get it back", Labels(Services.OfWifi(WifiState.Off, hasCable: true)));
+
+    [Fact]
     public void A_service_from_Home_also_tells_its_use_and_activity()
     {
         var item = ThisProgram() with { Service = "StiSvc" };

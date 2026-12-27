@@ -46,7 +46,7 @@ public class HintListTests
     public void Services_that_changed_back_are_named(int count, string title, string detail)
     {
         var list = List();
-        list.ShowServices([.. new[] { "a", "b" }.Take(count).Select(name => new ServiceRule(name, "Manual", ""))]);
+        list.ShowServices([.. new[] { "a", "b" }.Take(count)]);
         var hint = Assert.Single(list.Hints);
         Assert.Equal((title, detail, Tone.Warn), (hint.Title, hint.Detail, hint.Tone));
         Assert.Equal(PageId.Services, Follow(hint));

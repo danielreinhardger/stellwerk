@@ -31,6 +31,25 @@ public sealed class ServiceDetails(Journal journal, UsageLog usage)
         };
     }
 
+    public IReadOnlyList<Fact> OfWifi(WifiState wifi, bool hasCable)
+    {
+        const string service = WifiState.Service;
+        var now = ServiceTable.Read().Find(s => s.Is(service));
+        var canUndo = wifi != WifiState.Off || journal.Read().InForce(WifiOperation.Id).Count > 0;
+        return new FactSheet
+        {
+            { "What it does", WhatItDoes(service, now) },
+            { "Network cable", hasCable ? "Connected" : "Not connected, or it does not lead to the internet" },
+            { "Running", Running(now) },
+            { "Starts", Starts(wifi.Start) },
+            { "Sync task", wifi.Syncs ? "Runs after you sign in, even when the service is disabled" : "Off" },
+            { "Without it, you lose", WifiState.Lose + " A laptop is offline as soon as you unplug the cable. Bluetooth keeps working." },
+            { "To get it back", canUndo ? "Undo it under History. That works without a network, too." : null },
+            { "Last change here", Describe.LastChange(journal, WifiOperation.Id, service) },
+            { "Service name", service },
+        };
+    }
+
     /// <summary>Some vendors only repeat the name, which is no answer.</summary>
     static string? WhatItDoes(string service, RunningService? now)
     {

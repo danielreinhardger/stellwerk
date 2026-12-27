@@ -7,7 +7,6 @@ namespace Stellwerk.Core.Services;
 public sealed class ServiceOperation : Operation
 {
     public const string Id = "service";
-    const string WasRunning = "running", StoppedWithIt = "dependents";
 
     public static ChangeItem Plan(string service, string startType) => new()
     {
@@ -30,11 +29,7 @@ public sealed class ServiceOperation : Operation
         foreach (var item in items)
         {
             if (item.Before is null) throw new InvalidOperationException($"Service {item.Target} does not exist.");
-            item.Data[WasRunning] = WindowsServices.IsRunning(item.Target).ToString();
-            if (StartType.IsAutomatic(item.After!)) continue;
-            // Windows stops them as well, so undo has to start them again.
-            var others = WindowsServices.Dependents(item.Target).FindAll(WindowsServices.IsRunning);
-            if (others.Count > 0) item.Data[StoppedWithIt] = string.Join(',', others);
+            WhatRan.Note(item, withDependents: !StartType.IsAutomatic(item.After!));
         }
     }
 
@@ -78,9 +73,6 @@ public sealed class ServiceOperation : Operation
         CheckTarget(item.Target);
         CheckStartType(item.Target, item.Before!, isUndo: true);
         WindowsServices.SetStartType(item.Target, item.Before!);
-        if (item.Data.GetValueOrDefault(WasRunning) != bool.TrueString) return;
-        WindowsServices.Start(item.Target);
-        var stopped = item.Data.GetValueOrDefault(StoppedWithIt)?.Split(',') ?? [];
-        foreach (var service in WindowsServices.Dependents(item.Target).Intersect(stopped)) WindowsServices.Start(service);
+        WhatRan.StartAgain(item);
     }
 }

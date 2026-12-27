@@ -12,7 +12,7 @@ public static class Glyphs
     // Things
     public const string Program = "\uECAA", WindowsService = "\uE912", Cpu = "\uE950", Memory = "\uE964", Shield = "\uEA18";
     public const string Lock = "\uE72E", Globe = "\uE774", Clock = "\uE823", Moon = "\uE708", Restart = "\uE777", Levels = "\uE9E9";
-    public const string Power = "\uE7E8", Heart = "\uEB51";
+    public const string Power = "\uE7E8", Heart = "\uEB51", Wifi = "\uE701";
 
     // States
     public const string Check = "\uE73E", Info = "\uE946", Warning = "\uE7BA", Error = "\uE783", Stop = "\uEE95";
