@@ -27,10 +27,18 @@ public sealed record NoidCopy(string Folder, string Version, int Sessions);
 public static partial class Noid
 {
     public const string ScriptName = "NoIDPrivacy.ps1";
-    public const string AntiAI = "AntiAI", KeepDns = "KEEP", RecommendedMode = "MSRecommended";
+    public const string Privacy = "Privacy", AntiAI = "AntiAI", EncryptedDns = "DNS";
+    public const string KeepDns = "KEEP", RecommendedMode = "MSRecommended";
     const string Repository = "NexusOne23/noid-privacy", Backups = "Backups";
     const string TrustedInstaller = "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464";
     public const string HomePage = "https://github.com/" + Repository;
+
+    /// <summary>
+    /// Stellwerk's own copy with its backups and notes. In Program Files, because scripts that run elevated must not sit where a normal
+    /// program can edit them.
+    /// </summary>
+    internal static string Root =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Stellwerk", "noid-privacy");
 
     /// <summary>
     /// The only version that runs. It gets administrator rights, so a newer one is looked at first and then entered here, with the SHA-256
@@ -41,10 +49,10 @@ public static partial class Noid
 
     public static readonly IReadOnlyList<NoidModule> Modules =
     [
-        new("Privacy", "Privacy", "Telemetry, advertising ID, app permissions and suggestions."),
+        new(Privacy, "Privacy", "Telemetry, advertising ID, app permissions and suggestions."),
         new(AntiAI, "Windows AI", "Recall, Copilot and AI in Edge, Paint and Notepad. Deletes existing Recall snapshots for good."),
         new("EdgeHardening", "Microsoft Edge", "Security baseline and privacy policies for Edge."),
-        new("DNS", "Encrypted DNS", "DNS over HTTPS with the provider you choose. Replaces your router's DNS."),
+        new(EncryptedDns, "Encrypted DNS", "DNS over HTTPS with the provider you choose. Replaces your router's DNS."),
         new("ASR", "Attack surface reduction", "Defender rules against Office macros, scripts and credential theft."),
         new("SecurityBaseline", "Security baseline",
             "Microsoft's baseline: 425 policies for sign-in, SMB, audit and more. Check NAS access afterwards."),
@@ -52,6 +60,12 @@ public static partial class Noid
     ];
     public static readonly IReadOnlyList<string> DnsProviders = [KeepDns, "Quad9", "Cloudflare", "AdGuard"];
     public static readonly IReadOnlyList<string> PrivacyModes = [RecommendedMode, "Strict", "Paranoid"];
+
+    /// <summary>What it is called on the page. An id that Stellwerk does not know stands for itself.</summary>
+    internal static string TitleOf(string id) => Modules.FirstOrDefault(known => known.Id == id)?.Title ?? id;
+
+    /// <summary>What was in place after the last check, change or undo. Null when nobody has checked, or it is not known now.</summary>
+    public static NoidCheck? LastCheck() => new NoidCheckNote(Root).Read();
 
     /// <summary>Copies the user ran by hand. Listed for information, because only the copy itself can restore its backups.</summary>
     public static List<NoidCopy> OtherCopies()
@@ -125,8 +139,8 @@ public static partial class Noid
         var config = JsonNode.Parse(shipped)!;
         var modules = config["modules"]!;
         config["options"]!["nonInteractive"] = true;
-        modules["DNS"]!["provider"] = choices.Dns;
-        modules["Privacy"]!["mode"] = choices.PrivacyMode;
+        modules[EncryptedDns]!["provider"] = choices.Dns;
+        modules[Privacy]!["mode"] = choices.PrivacyMode;
         foreach (var (name, module) in modules.AsObject()) module!["enabled"] = choices.Modules.Contains(name);
         return config.ToJsonString();
     }

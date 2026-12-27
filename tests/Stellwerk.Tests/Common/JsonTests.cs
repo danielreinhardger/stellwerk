@@ -50,12 +50,15 @@ public class JsonTests
 
     static readonly NoidRuns.Run Run = new(null, "DNS,Privacy", Time.ToUniversalTime(), [Odd, "b"], End: Time.ToUniversalTime());
 
+    static readonly NoidCheck Check = new(Time.ToUniversalTime(), null, [new("DNS", 3, [Odd, ""], 1)]);
+
     [Fact]
     public void Files_look_as_before()
     {
         Assert.Equal(JsonSerializer.Serialize(Changes, AsBefore), Json.Write(Changes, ChangesJson.Default.ChangeSet));
         Assert.Equal(JsonSerializer.Serialize(Notes, AsBefore), Json.Write(Notes, RunningJson.Default.Notes));
         Assert.Equal(JsonSerializer.Serialize(Run, AsBefore), Json.Write(Run, PrivacyJson.Default.Run));
+        Assert.Equal(JsonSerializer.Serialize(Check, AsBefore), Json.Write(Check, PrivacyJson.Default.NoidCheck));
         var report = new StartReport(Time, [Odd, "service:a"]);
         Assert.Equal(JsonSerializer.Serialize(report, AsBefore), Json.Write(report, RunningJson.Default.StartReport));
         List<string> chosen = [Odd, "program:b"];
@@ -68,6 +71,7 @@ public class JsonTests
         Same(Changes, ChangesJson.Default.ChangeSet);
         Same(Notes, RunningJson.Default.Notes);
         Same(Run, PrivacyJson.Default.Run);
+        Same(Check, PrivacyJson.Default.NoidCheck);
 
         static void Same<T>(T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type)
         {

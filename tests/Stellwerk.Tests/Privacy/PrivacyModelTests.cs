@@ -1,3 +1,4 @@
+using Stellwerk.Common;
 using Stellwerk.Core.Changes;
 using Stellwerk.Core.Privacy;
 using Stellwerk.Privacy;
@@ -8,11 +9,14 @@ namespace Stellwerk.Tests.Privacy;
 /// <summary>Nothing is downloaded and noid-privacy never runs: the release is made up, and so is the operation of that name.</summary>
 public sealed class PrivacyModelTests : IDisposable
 {
-    const string NotChecked = "Not checked yet. The check reads about 700 settings and changes none. Windows asks for approval.";
+    const string NotChecked = "Not checked yet, so all switches below are off. The check reads about 700 settings and changes none. "
+        + "Windows asks for approval.";
+    static readonly DateTime Time = new(2026, 12, 27, 21, 7, 19, DateTimeKind.Local);
     readonly TestShell _shell = new(NoidOperation.Id);
     readonly List<ChangeItem> _ran = [];
     readonly PrivacyModel _model;
     Func<string> _download = () => @"C:\cache\noid.zip";
+    NoidCheck? _lastCheck;
 
     public PrivacyModelTests()
     {
@@ -23,11 +27,23 @@ public sealed class PrivacyModelTests : IDisposable
     public void Dispose() => _shell.Dispose();
 
     PrivacyModel CreateModel(params NoidCopy[] copies) =>
-        new(() => Task.FromResult(_download()), copies, new(_shell.Worker, () => []), _shell.Worker, _shell.Log);
+        new(() => Task.FromResult(_download()), () => _lastCheck, copies, new(_shell.Worker, () => []), _shell.Worker, _shell.Log);
+
+    /// <summary>Windows AI is in place, the security baseline except for 4 settings, and advanced security by half.</summary>
+    static NoidCheck Check(int minutes = 0, string? level = null, params NoidPartCheck[] more) => new(
+        Time.AddMinutes(minutes).ToUniversalTime(), level,
+        [
+            new("AntiAI", 40, [], 0), new("SecurityBaseline", 421, ["A", "B", "C", "D"], 0), new("AdvancedSecurity", 21, ["NetBIOS"], 17),
+            .. more,
+        ]);
+
+    PrivacyModule Module(string id) => _model.Modules.Single(m => m.Id == id);
+
+    IEnumerable<string> On => _model.Modules.Where(m => m.IsSelected).Select(m => m.Id);
 
     void Select(params string[] ids)
     {
-        foreach (var id in ids) _model.Modules.Single(m => m.Id == id).IsSelected = true;
+        foreach (var id in ids) Module(id).IsSelected = true;
     }
 
     [Fact]
@@ -35,7 +51,7 @@ public sealed class PrivacyModelTests : IDisposable
     {
         Assert.Equal(Noid.Modules.Select(m => (m.Id, m.Title, m.What)), _model.Modules.Select(m => (m.Id, m.Title, m.Detail)));
         Assert.Equal(_model.Modules.Count, _model.Modules.Select(m => m.Glyph).Distinct().Count());
-        Assert.DoesNotContain(_model.Modules, m => m.IsSelected);
+        Assert.All(_model.Modules, m => Assert.True(m is { IsSelected: false, CanSwitch: true, State: "" }));
         Assert.Equal(("MSRecommended", "KEEP", NotChecked), (_model.PrivacyLevel, _model.DnsProvider, _model.Protection));
         Assert.True(_model is { CanCheck: true, CanStart: false, OtherCopies: "" });
     }
@@ -81,15 +97,122 @@ public sealed class PrivacyModelTests : IDisposable
     [Fact]
     public async Task A_check_needs_no_choice_asks_nothing_and_leaves_no_record()
     {
-        _shell.Operation.OnStep = item => item.Data["verify"] = """{"verified":600,"failed":90,"notChecked":4,"notApplicable":6}""";
+        _shell.Operation.OnStep = _ => _lastCheck = Check();
         await _model.CheckAsync();
-        Assert.Equal(
-            "600 in place, 90 not in place, 4 not checked, 6 not applicable. \"Not in place\" includes settings you never asked for.",
-            _model.Protection);
+        Assert.Equal("482 of 504 settings are in place. Checked on 27 December at 21:07.", _model.Protection);
         Assert.Equal("Checked current protection", _shell.Messages.Title);
         Assert.Contains($"noid-privacy {Noid.Release.Tag} is ready and its checksum matches.", _shell.Log.Lines.Select(l => l.Text));
         Assert.Empty(_shell.Dialog.Asked);
         Assert.Empty(_shell.Journal.Read().Sets);
+    }
+
+    /// <summary>What is complete cannot be switched, because there is nothing to apply and only undo takes it back.</summary>
+    [Fact]
+    public async Task Switches_show_what_the_last_check_found()
+    {
+        _lastCheck = Check();
+        await _model.LoadAsync();
+        Assert.Equal(["AntiAI", "SecurityBaseline"], On);
+        Assert.Equal(("In place", Tone.Good, false), StateOf("AntiAI"));
+        Assert.Equal(("421 of 425 in place", Tone.Warn, true), StateOf("SecurityBaseline"));
+        Assert.Equal(("21 of 39 in place", Tone.None, true), StateOf("AdvancedSecurity"));
+        Assert.Equal(("", Tone.None, true), StateOf("ASR"));        // the check did not know it
+
+        (string, Tone, bool) StateOf(string id) => (Module(id).State, Module(id).Tone, Module(id).CanSwitch);
+    }
+
+    [Fact]
+    public async Task Details_name_what_is_not_in_place()
+    {
+        Assert.Equal([("In place", "Not known yet. \"Check now\" finds out.")], await FactsAsync("SecurityBaseline"));
+        _lastCheck = Check(more: new NoidPartCheck("Privacy", 60, [.. Enumerable.Range(1, 14).Select(i => $"P{i}")], 0));
+        await _model.LoadAsync();
+        Assert.Equal(["In place", "Turn off"], (await FactsAsync("AntiAI")).Select(fact => fact.Label));
+        Assert.Equal([("In place", "421 of 425 settings"), ("Set differently", "A\nB\nC\nD")], await FactsAsync("SecurityBaseline"));
+        Assert.Equal("Not known", (await FactsAsync("AdvancedSecurity"))[2].Label);
+        Assert.EndsWith("P12\nand 2 more", (await FactsAsync("Privacy"))[1].Text);
+
+        async Task<List<(string Label, string Text)>> FactsAsync(string id)
+        {
+            var details = Module(id).Details!;
+            await details.RefreshAsync();
+            return [.. details.Facts!.Select(fact => (fact.Label, fact.Text))];
+        }
+    }
+
+    [Fact]
+    public async Task Only_what_is_missing_is_applied()
+    {
+        _lastCheck = Check();
+        await _model.LoadAsync();
+        Select("ASR");
+        _shell.Operation.OnStep = _ => _lastCheck = Check(minutes: 5, more: new NoidPartCheck("ASR", 18, [], 0));
+        await _model.ApplyAsync();
+        Assert.Equal("ASR,SecurityBaseline", Assert.Single(_shell.Journal.Read().Sets).Items[0].Target);
+        Assert.Equal(["AntiAI", "ASR", "SecurityBaseline"], On);
+        Assert.False(Module("ASR").CanSwitch);
+    }
+
+    [Fact]
+    public async Task Nothing_is_left_to_do_when_everything_that_is_on_is_complete()
+    {
+        _lastCheck = Check();
+        await _model.LoadAsync();
+        Assert.True(_model.CanStart);       // 4 settings are missing
+        Module("SecurityBaseline").IsSelected = false;
+        Assert.False(_model.CanStart);
+    }
+
+    [Fact]
+    public async Task Coming_back_to_the_page_keeps_what_was_switched()
+    {
+        _lastCheck = Check();
+        await _model.LoadAsync();
+        Select("DNS");
+        await _model.LoadAsync();
+        Assert.Equal(["AntiAI", "DNS", "SecurityBaseline"], On);
+        _lastCheck = Check(minutes: 1);
+        await _model.LoadAsync();
+        Assert.Equal(["AntiAI", "SecurityBaseline"], On);
+    }
+
+    /// <summary>As after an undo whose check did not work.</summary>
+    [Fact]
+    public async Task Without_a_check_nothing_is_claimed_any_more()
+    {
+        _lastCheck = Check();
+        await _model.LoadAsync();
+        _lastCheck = null;
+        await _model.LoadAsync();
+        Assert.Equal(NotChecked, _model.Protection);
+        Assert.All(_model.Modules, m => Assert.True(m is { IsSelected: false, CanSwitch: true, State: "" }));
+    }
+
+    /// <summary>A complete part has something to do again when it should be set in another way.</summary>
+    [Fact]
+    public async Task Another_level_or_provider_can_be_applied_to_what_is_in_place()
+    {
+        _model.DnsProvider = "Quad9";
+        _lastCheck = new(Time, "Strict", [new("Privacy", 93, [], 0), new("DNS", 5, [], 0)]);
+        await _model.LoadAsync();
+        Assert.Equal(("Strict", "KEEP", false), (_model.PrivacyLevel, _model.DnsProvider, _model.CanStart));
+        _model.PrivacyLevel = "Paranoid";
+        Assert.True(_model.CanStart);
+        await _model.PreviewAsync();
+        Assert.Equal(("Privacy", "Paranoid"), (_ran[0].Target, _ran[0].Data["privacy"]));
+        (_model.PrivacyLevel, _model.DnsProvider) = ("Strict", "Cloudflare");
+        await _model.PreviewAsync();
+        Assert.Equal(("DNS", "Cloudflare"), (_ran[1].Target, _ran[1].Data["dns"]));
+    }
+
+    [Fact]
+    public async Task A_level_that_nobody_has_set_up_does_not_replace_the_choice()
+    {
+        _model.PrivacyLevel = "Strict";
+        _model.PrivacyLevel = null!;        // a box that has no choice yet
+        _lastCheck = Check(level: "MSRecommended", more: new NoidPartCheck("Privacy", 5, [], 88));
+        await _model.LoadAsync();
+        Assert.Equal("Strict", _model.PrivacyLevel);
     }
 
     [Fact]

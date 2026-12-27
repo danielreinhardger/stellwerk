@@ -39,7 +39,7 @@ git clone https://github.com/danielreinhardger/stellwerk
 | Apps | Uninstalls Store apps and programs | Windows, winget |
 | Updates | Updates programs, lists Windows updates and explains failures | winget, Windows Update |
 | Windows settings | Quieter search, fewer tips and ads, less starting ahead of time | Values from [Win11Debloat](https://github.com/Raphire/Win11Debloat) |
-| Privacy | Turns off telemetry, the link to your phone with contacts and calls, location, or OneDrive: uninstalls the apps, disables the services and scheduled tasks, and sets the policies, all as one change. Previews, applies and checks hardening | [noid-privacy](https://github.com/NexusOne23/noid-privacy) |
+| Privacy | Turns off telemetry, the link to your phone with contacts and calls, location, or OneDrive: uninstalls the apps, disables the services and scheduled tasks, and sets the policies, all as one change. Shows which parts of the hardening are in place, and previews and applies the rest | [noid-privacy](https://github.com/NexusOne23/noid-privacy) |
 | History | Undoes changes | |
 
 ## What undo can and cannot do

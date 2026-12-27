@@ -73,4 +73,5 @@ sealed class NoidRuns(string folder)
 
 [JsonSourceGenerationOptions(WriteIndented = true, PropertyNameCaseInsensitive = true, UseStringEnumConverter = true)]
 [JsonSerializable(typeof(NoidRuns.Run))]
+[JsonSerializable(typeof(NoidCheck))]
 sealed partial class PrivacyJson : JsonSerializerContext;

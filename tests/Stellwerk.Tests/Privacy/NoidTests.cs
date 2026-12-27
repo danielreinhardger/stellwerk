@@ -49,15 +49,6 @@ public class NoidTests : TemporaryFolder
     }
 
     [Fact]
-    public void Result_of_a_check_is_told_as_a_sentence()
-    {
-        var item = NoidOperation.Plan(NoidMode.Verify, Choices, "x.zip");
-        Assert.Null(NoidOperation.CheckOf(item));
-        item.Data["verify"] = """{"verified":610,"failed":12,"notChecked":3}""";
-        Assert.Equal("610 in place, 12 not in place, 3 not checked, 0 not applicable.", NoidOperation.CheckOf(item)!.Summary);
-    }
-
-    [Fact]
     public void Backups_are_found_by_their_name()
     {
         Assert.Empty(Noid.SessionsOf(Folder));

@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Media;
 using Stellwerk.Common;
 using Stellwerk.Home;
 using Stellwerk.Lists;
+using Stellwerk.Privacy;
 using Stellwerk.Shell;
 using Windows.Graphics.Imaging;
 using WinRT.Interop;
@@ -29,6 +30,7 @@ sealed class Screenshots(MainWindow window, ShellModel shell, string folder)
             await SaveAsync(page.Title);
         }
         await TakeDetailsAsync();
+        await TakeProtectionAsync();
         await TakeToolTipAsync();
         await TakeSelectionAsync();
         await TakeDialogAsync();
@@ -60,6 +62,20 @@ sealed class Screenshots(MainWindow window, ShellModel shell, string folder)
         await SaveAsync("x-details");
         details.IsOpen = false;
         await Task.Delay(ShortPause);
+    }
+
+    /// <summary>What the last check has found about every part.</summary>
+    async Task TakeProtectionAsync()
+    {
+        shell.Navigation.Go(PageId.Privacy);
+        await Task.Delay(2 * ShortPause);
+        var parts = ((PrivacyModel)shell.Navigation.Selected!.Page.Model).Modules;
+        foreach (var part in parts) part.Details!.IsOpen = true;
+        await Task.Delay(ShortPause);
+        await SaveAsync("x-protection");
+        foreach (var part in parts) part.Details!.IsOpen = false;
+        shell.Navigation.Go(PageId.Home);
+        await Task.Delay(2 * ShortPause);
     }
 
     async Task TakeToolTipAsync()

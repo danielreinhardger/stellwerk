@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
 using Stellwerk.Core.Changes;
+using Stellwerk.Core.Common;
 using Stellwerk.Core.Pc;
 
 namespace Stellwerk.Core.Privacy;
@@ -19,9 +20,6 @@ public sealed partial class NoidOperation(GitHubRelease? release = null) : Opera
     const int Success = 0, SuccessAfterRestart = 10;
     /// <summary>A script that cannot be opened leaves no code, and PowerShell would report that as success.</summary>
     internal const string ExitWithItsCode = "if ($null -eq $LASTEXITCODE) { 'The script did not run.'; exit 97 }; exit $LASTEXITCODE";
-
-    /// <summary>Program Files, because scripts that run elevated must not sit where a normal program can edit them.</summary>
-    static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Stellwerk", "noid-privacy");
 
     readonly GitHubRelease _release = release ?? Noid.Release;
 
@@ -50,9 +48,10 @@ public sealed partial class NoidOperation(GitHubRelease? release = null) : Opera
     }
 
     /// <summary>What a check found. Null when this item was no check or did not finish.</summary>
-    public static NoidCheck? CheckOf(ChangeItem item) => item.Data.GetValueOrDefault(Result) is { } json ? new(json) : null;
+    internal static NoidCheck? CheckOf(ChangeItem item) =>
+        item.Data.GetValueOrDefault(Result) is { } json ? Json.Read(json, PrivacyJson.Default.NoidCheck) : null;
 
-    /// <summary>One for each part, or for each number of a check.</summary>
+    /// <summary>One for each part.</summary>
     public override IReadOnlyList<ItemResult> ResultsOf(ChangeItem item, Direction direction)
     {
         if (direction == Direction.Undo) return base.ResultsOf(item, direction);
@@ -86,8 +85,14 @@ public sealed partial class NoidOperation(GitHubRelease? release = null) : Opera
     public override void Apply(ChangeItem item, StepProgress progress)
     {
         var script = Install(item);
-        if (item.After == Verifying) Verify(item, Path.GetDirectoryName(script)!, progress);
-        else Harden(item, script, progress);
+        if (item.After != Verifying)
+        {
+            Harden(item, script, progress);
+            return;
+        }
+        var found = Check(Path.GetDirectoryName(script)!, progress);
+        item.Data[Result] = Json.Write(found, PrivacyJson.Default.NoidCheck);
+        item.Message = found.Summary;
     }
 
     static void Harden(ChangeItem item, string script, StepProgress progress)
@@ -108,10 +113,15 @@ public sealed partial class NoidOperation(GitHubRelease? release = null) : Opera
 
         var before = Noid.SessionsOf(home);
         var run = item.After == Applying ? Runs.Begin(item.Data[Start], Account.SignedIn, item.Target, before) : null;
+        if (run is not null) LastCheck.Forget();
         var result = PowerShell($"& {Quote(script)} -Modules @({modules}){dryRun}; {ExitWithItsCode}", home, progress, environment);
         var backup = Noid.SessionsOf(home).Except(before).ToList() is [var single] ? single : null;
         if (backup is not null) item.Data[Session] = backup;
-        if (run is not null) Runs.Finish(item.Data[Start], run, backup);
+        if (run is not null)
+        {
+            Runs.Finish(item.Data[Start], run, backup);
+            CheckAfterwards(home, progress);
+        }
         var report = NoidReport.In(result.Output);
         if (run is not null && report.PartsAsText is { } parts) item.Data[Parts] = parts;
         item.Message = Judge(result.ExitCode, report, item.After == Previewing, hasBackup: backup is not null);
@@ -136,12 +146,29 @@ public sealed partial class NoidOperation(GitHubRelease? release = null) : Opera
             : $"Not applied: {missing}. The log says why.") + " What was changed can be undone.";
     }
 
-    static void Verify(ChangeItem item, string home, StepProgress progress)
+    /// <summary>Finds out what is in place and notes it for the page.</summary>
+    static NoidCheck Check(string home, StepProgress progress)
     {
-        var result = PowerShell($"& {Quote(Path.Combine(home, "Tools", "Verify-Complete-Hardening.ps1"))}", home, progress);
-        item.Data[Result] = NoidCheck.JsonIn(result.Output)
-            ?? throw new InvalidOperationException("The check ended without a result. See the log above.");
-        item.Message = CheckOf(item)!.Summary;
+        var export = Path.Combine(Noid.Root, "check.tmp");
+        try
+        {
+            File.Delete(export);        // from a check that was interrupted
+            var script = Path.Combine(home, "Tools", "Verify-Complete-Hardening.ps1");
+            PowerShell($"& {Quote(script)} -ExportPath {Quote(export)}", home, progress);
+            if (!File.Exists(export)) throw new InvalidOperationException("The check ended without a result. See the log above.");
+            var found = NoidCheck.In(File.ReadAllText(export), DateTime.UtcNow);
+            LastCheck.Write(found);
+            return found;
+        }
+        finally { File.Delete(export); }
+    }
+
+    /// <summary>For the page to show what is in place now. The change itself is done, whatever becomes of this.</summary>
+    static void CheckAfterwards(string home, StepProgress progress)
+    {
+        progress.Now("Checking");
+        try { Check(home, progress); }
+        catch (Exception e) { progress.Log("The check afterwards did not work: " + e.Message); }
     }
 
     public override void Undo(ChangeItem item, StepProgress progress)
@@ -150,7 +177,9 @@ public sealed partial class NoidOperation(GitHubRelease? release = null) : Opera
             throw new InvalidOperationException("noid-privacy has no backup of this run.");
         var home = Path.GetDirectoryName(Path.GetDirectoryName(backup)!)!;
         var command = $"& {Quote(Path.Combine(home, Noid.ScriptName))} -RestoreSessionPath {Quote(backup)}; {ExitWithItsCode}";
+        LastCheck.Forget();
         var result = PowerShell(command, home, progress);
+        CheckAfterwards(home, progress);
         if (result.ExitCode is Success or SuccessAfterRestart) return;
         throw new InvalidOperationException($"noid-privacy could not restore everything (code {result.ExitCode}). See the log above.");
     }
@@ -161,26 +190,27 @@ public sealed partial class NoidOperation(GitHubRelease? release = null) : Opera
     /// </summary>
     static void LetTheUserRead()
     {
-        if (Account.SignedIn is { } user) ProtectedFolder.CreateFor(user, Root);
-        else ProtectedFolder.Create(Root);
+        if (Account.SignedIn is { } user) ProtectedFolder.CreateFor(user, Noid.Root);
+        else ProtectedFolder.Create(Noid.Root);
     }
 
-    static NoidRuns Runs => new(Path.Combine(Root, "runs"));
+    static NoidRuns Runs => new(Path.Combine(Noid.Root, "runs"));
+    static NoidCheckNote LastCheck => new(Noid.Root);
 
     /// <summary>The backup of a run, if it exists, belongs to it and really sits where Stellwerk's own copy keeps them.</summary>
     static string? BackupOf(ChangeItem item)
     {
-        if (!Directory.Exists(Root)) return null;
+        if (!Directory.Exists(Noid.Root)) return null;
         var noted = item.Data.GetValueOrDefault(Session) is { } session ? Path.GetFullPath(session) : null;
         List<string> all;
         try
         {
-            all = [.. Directory.GetDirectories(Root).Select(ScriptIn).OfType<string>()
+            all = [.. Directory.GetDirectories(Noid.Root).Select(ScriptIn).OfType<string>()
                 .SelectMany(script => Noid.SessionsOf(Path.GetDirectoryName(script)!))];
         }
         catch (UnauthorizedAccessException) { return null; }        // only administrators can look there, and only they can restore
         var backup = Runs.BackupOf(item.Data.GetValueOrDefault(Start), Account.SignedIn, item.Target, noted, all);
-        return backup is not null && IsBackup(backup, Root) ? backup : null;
+        return backup is not null && IsBackup(backup, Noid.Root) ? backup : null;
     }
 
     /// <summary>The path becomes part of a command, so it may only have the characters that noid-privacy uses for its folders.</summary>
@@ -191,12 +221,12 @@ public sealed partial class NoidOperation(GitHubRelease? release = null) : Opera
     /// <summary>Unpacks the release unless it is there already. Returns the path of its script.</summary>
     string Install(ChangeItem item)
     {
-        var folder = Path.Combine(Root, _release.Tag);
+        var folder = Path.Combine(Noid.Root, _release.Tag);
         if (ScriptIn(folder) is { } installed) return installed;
 
         var content = File.ReadAllBytes(LocalPath.Require(item.Data[Zip]));       // checked and unpacked from the same bytes
         if (!_release.Matches(content)) throw new InvalidOperationException("The noid-privacy download does not match its checksum.");
-        ProtectedFolder.Create(Root);
+        ProtectedFolder.Create(Noid.Root);
         using var archive = new ZipArchive(new MemoryStream(content));
         // Unpacked next to the target and then renamed, so an interrupted run never leaves half a tool behind.
         var part = folder + ".part";

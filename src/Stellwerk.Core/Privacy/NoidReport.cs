@@ -44,7 +44,7 @@ public sealed partial class NoidReport
     static NoidPart PartIn(JsonNode? part, int position)
     {
         var id = (string?)part?["name"];
-        var title = Noid.Modules.FirstOrDefault(known => known.Id == id)?.Title ?? id ?? $"Part {position + 1}";
+        var title = id is null ? $"Part {position + 1}" : Noid.TitleOf(id);
         return new(title, (int?)part?["appliedCount"] ?? 0, (bool?)part?["success"] == true);
     }
 

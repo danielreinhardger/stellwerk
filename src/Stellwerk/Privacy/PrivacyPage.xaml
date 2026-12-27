@@ -5,33 +5,58 @@
              xmlns:p="using:Stellwerk.Privacy"
              IsTabStop="False">
   <UserControl.Resources>
-    <DataTemplate x:Key="ModuleCell" x:DataType="p:PrivacyModule">
-      <c:Card Glyph="{x:Bind Glyph}" Title="{x:Bind Title}" Detail="{x:Bind Detail}" Tag="{x:Bind}" Pressed="OnModulePressed">
-        <StackPanel Orientation="Horizontal" Spacing="12">
-          <TextBlock Text="{x:Bind c:Show.OnOff(IsSelected), Mode=OneWay}" Style="{StaticResource SwitchState}"/>
-          <ToggleSwitch IsOn="{x:Bind IsSelected, Mode=TwoWay}"
-                        Style="{StaticResource CardSwitch}"
-                        AutomationProperties.Name="{x:Bind Title}"/>
-        </StackPanel>
-      </c:Card>
-    </DataTemplate>
+    <ResourceDictionary>
+      <!-- A part that is in place cannot be switched, but still has to look switched on. High contrast keeps its own colours. -->
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <StaticResource x:Key="ToggleSwitchFillOnDisabled" ResourceKey="AccentFillColorTertiaryBrush"/>
+          <StaticResource x:Key="ToggleSwitchStrokeOnDisabled" ResourceKey="AccentFillColorTertiaryBrush"/>
+          <StaticResource x:Key="ToggleSwitchKnobFillOnDisabled" ResourceKey="TextOnAccentFillColorPrimaryBrush"/>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <StaticResource x:Key="ToggleSwitchFillOnDisabled" ResourceKey="AccentFillColorTertiaryBrush"/>
+          <StaticResource x:Key="ToggleSwitchStrokeOnDisabled" ResourceKey="AccentFillColorTertiaryBrush"/>
+          <StaticResource x:Key="ToggleSwitchKnobFillOnDisabled" ResourceKey="TextOnAccentFillColorPrimaryBrush"/>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
 
-    <DataTemplate x:Key="TopicCell" x:DataType="p:TopicCard">
-      <c:Card Glyph="{x:Bind Glyph}" Title="{x:Bind Title}" Detail="{x:Bind Detail}" Details="{x:Bind Details}">
-        <StackPanel Orientation="Horizontal" Spacing="16">
-          <Border Style="{x:Bind c:Show.PillStyle(Tone), Mode=OneWay}" Visibility="{x:Bind c:Show.Text(State), Mode=OneWay}">
-            <TextBlock Text="{x:Bind State, Mode=OneWay}" Style="{x:Bind c:Show.TextStyle(Tone), Mode=OneWay}" TextWrapping="NoWrap"/>
-          </Border>
-          <Button Content="Turn off"
-                  MinWidth="100"
-                  Tag="{x:Bind}"
-                  Click="OnTurnOff"
-                  IsEnabled="{x:Bind CanTurnOff, Mode=OneWay}"
-                  Visibility="{x:Bind c:Show.When(HasMore), Mode=OneWay}"
-                  AutomationProperties.Name="{x:Bind p:PrivacyPage.NameOfTurnOff(Title)}"/>
-        </StackPanel>
-      </c:Card>
-    </DataTemplate>
+      <DataTemplate x:Key="ModuleCell" x:DataType="p:PrivacyModule">
+        <c:Card Glyph="{x:Bind Glyph}"
+                Title="{x:Bind Title}"
+                Detail="{x:Bind Detail}"
+                Details="{x:Bind Details}"
+                Tag="{x:Bind}"
+                Pressed="OnModulePressed">
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <Border Style="{x:Bind c:Show.PillStyle(Tone), Mode=OneWay}" Visibility="{x:Bind c:Show.Text(State), Mode=OneWay}">
+              <TextBlock Text="{x:Bind State, Mode=OneWay}" Style="{x:Bind c:Show.TextStyle(Tone), Mode=OneWay}" TextWrapping="NoWrap"/>
+            </Border>
+            <TextBlock Text="{x:Bind c:Show.OnOff(IsSelected), Mode=OneWay}" Style="{StaticResource SwitchState}"/>
+            <ToggleSwitch IsOn="{x:Bind IsSelected, Mode=TwoWay}"
+                          IsEnabled="{x:Bind CanSwitch, Mode=OneWay}"
+                          Style="{StaticResource CardSwitch}"
+                          AutomationProperties.Name="{x:Bind Title}"/>
+          </StackPanel>
+        </c:Card>
+      </DataTemplate>
+
+      <DataTemplate x:Key="TopicCell" x:DataType="p:TopicCard">
+        <c:Card Glyph="{x:Bind Glyph}" Title="{x:Bind Title}" Detail="{x:Bind Detail}" Details="{x:Bind Details}">
+          <StackPanel Orientation="Horizontal" Spacing="16">
+            <Border Style="{x:Bind c:Show.PillStyle(Tone), Mode=OneWay}" Visibility="{x:Bind c:Show.Text(State), Mode=OneWay}">
+              <TextBlock Text="{x:Bind State, Mode=OneWay}" Style="{x:Bind c:Show.TextStyle(Tone), Mode=OneWay}" TextWrapping="NoWrap"/>
+            </Border>
+            <Button Content="Turn off"
+                    MinWidth="100"
+                    Tag="{x:Bind}"
+                    Click="OnTurnOff"
+                    IsEnabled="{x:Bind CanTurnOff, Mode=OneWay}"
+                    Visibility="{x:Bind c:Show.When(HasMore), Mode=OneWay}"
+                    AutomationProperties.Name="{x:Bind p:PrivacyPage.NameOfTurnOff(Title)}"/>
+          </StackPanel>
+        </c:Card>
+      </DataTemplate>
+    </ResourceDictionary>
   </UserControl.Resources>
 
   <ScrollViewer x:Name="Scroller">
@@ -68,6 +93,9 @@
       </StackPanel>
 
       <TextBlock Text="What to protect" Style="{StaticResource Section}"/>
+      <TextBlock Text="On means it is set up. Switch on what else you want and click Apply. Undo is under History."
+                 Style="{StaticResource Muted}"
+                 Margin="0,0,0,8"/>
       <ItemsRepeater ItemsSource="{x:Bind c:Show.List(_model.Modules)}"
                      ItemTemplate="{StaticResource ModuleCell}"
                      Layout="{StaticResource Rows}"/>
@@ -77,12 +105,18 @@
         <c:Card Glyph="{x:Bind c:Glyphs.Levels}"
                 Title="Privacy level"
                 Detail="Paranoid can stop the camera and microphone from working.">
-          <ComboBox x:Name="Level" Width="200" SelectionChanged="OnLevel" AutomationProperties.Name="Privacy level"/>
+          <ComboBox x:Name="Level"
+                    Width="200"
+                    SelectedItem="{x:Bind _model.PrivacyLevel, Mode=TwoWay}"
+                    AutomationProperties.Name="Privacy level"/>
         </c:Card>
         <c:Card Glyph="{x:Bind c:Glyphs.Globe}"
                 Title="DNS provider"
                 Detail="Only used with Encrypted DNS. KEEP leaves yours unchanged.">
-          <ComboBox x:Name="Dns" Width="200" SelectionChanged="OnDns" AutomationProperties.Name="DNS provider"/>
+          <ComboBox x:Name="Dns"
+                    Width="200"
+                    SelectedItem="{x:Bind _model.DnsProvider, Mode=TwoWay}"
+                    AutomationProperties.Name="DNS provider"/>
         </c:Card>
       </StackPanel>
 
