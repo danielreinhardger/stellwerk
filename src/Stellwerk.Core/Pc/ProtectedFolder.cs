@@ -12,7 +12,7 @@ static class ProtectedFolder
     /// <summary>Makes the folder, or gives one that is there these rights. Only administrators and Windows can open it.</summary>
     public static void Create(string path) => Create(path, OnlyFor(reader: null));
 
-    /// <summary>The same, but the user who asked may read what is in it.</summary>
+    /// <summary>The same, but this user may read what is in it. Whoever could before no longer can.</summary>
     /// <param name="user">Null when Windows does not say who that is. Then every user may, or nobody would get an answer.</param>
     public static void CreateFor(string? user, string path) =>
         Create(path, OnlyFor(user is null ? new(WellKnownSidType.BuiltinUsersSid, null) : new(user)));
@@ -24,7 +24,7 @@ static class ProtectedFolder
         if (Account.IsAdmin) folder.SetAccessControl(rights);
     }
 
-    static DirectorySecurity OnlyFor(SecurityIdentifier? reader)
+    internal static DirectorySecurity OnlyFor(SecurityIdentifier? reader)
     {
         var administrators = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
         var system = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);

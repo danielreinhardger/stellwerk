@@ -155,6 +155,16 @@ public sealed partial class NoidOperation(GitHubRelease? release = null) : Opera
         throw new InvalidOperationException($"noid-privacy could not restore everything (code {result.ExitCode}). See the log above.");
     }
 
+    /// <summary>
+    /// noid-privacy does a part of its work as the user in front of the screen, who has to read its scripts for that. Nobody else can open
+    /// them, and only administrators can change them. Done before every run, because the last one may have been for another user.
+    /// </summary>
+    static void LetTheUserRead()
+    {
+        if (Account.SignedIn is { } user) ProtectedFolder.CreateFor(user, Root);
+        else ProtectedFolder.Create(Root);
+    }
+
     static NoidRuns Runs => new(Path.Combine(Root, "runs"));
 
     /// <summary>The backup of a run, if it exists, belongs to it and really sits where Stellwerk's own copy keeps them.</summary>
@@ -182,11 +192,7 @@ public sealed partial class NoidOperation(GitHubRelease? release = null) : Opera
     string Install(ChangeItem item)
     {
         var folder = Path.Combine(Root, _release.Tag);
-        if (ScriptIn(folder) is { } installed)
-        {
-            ProtectedFolder.Create(Root);       // version 0.1 left it open to everyone
-            return installed;
-        }
+        if (ScriptIn(folder) is { } installed) return installed;
 
         var content = File.ReadAllBytes(LocalPath.Require(item.Data[Zip]));       // checked and unpacked from the same bytes
         if (!_release.Matches(content)) throw new InvalidOperationException("The noid-privacy download does not match its checksum.");
@@ -219,6 +225,7 @@ public sealed partial class NoidOperation(GitHubRelease? release = null) : Opera
         if (environment.FirstOrDefault(variable => variable.Value == "").Key is { } unknown)
             throw new InvalidOperationException($"Windows does not say what {unknown} is, so noid-privacy was not started.");
         foreach (var (name, value) in extra ?? new Dictionary<string, string>()) environment[name] = value;
+        LetTheUserRead();
         var program = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
         string[] arguments =
         [

@@ -86,6 +86,8 @@ page    -> ListSource.Plan(rows)      change items, made by the operation they b
 - The helper writes its log and result to a folder of its own in `C:\Program Files\Stellwerk\answers`, which other users cannot open
   (`ProtectedFolder`): holding a file open is enough to stop whoever wants to read or delete it. A file that is written with administrator
   rights must not be in a folder where a normal program could put a link to somewhere else.
+- noid-privacy does a part of its work as the signed-in user and not as the administrator, so that user may read its folder while others
+  cannot open it. It can still be changed only by administrators.
 - The helper trusts neither plan nor undo record, because any program of the user can write both. It never touches a service that Windows
   needs, no driver, only disables services from the list, only sets registry values as `settings.json` has them, only runs the
   noid-privacy release that is written down in the source, and refuses steps that need no administrator rights. Wi-Fi is the one service
